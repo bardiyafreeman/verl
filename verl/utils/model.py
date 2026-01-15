@@ -64,12 +64,14 @@ def update_model_config(module_config, override_config_kwargs):
             setattr(module_config, key, val)
 
 
-def get_huggingface_actor_config(model_name: str, override_config_kwargs=None, trust_remote_code=False) -> dict:
+def get_huggingface_actor_config(
+    model_name: str, override_config_kwargs=None, trust_remote_code=False
+) -> dict:
     if override_config_kwargs is None:
         override_config_kwargs = {}
-    assert isinstance(override_config_kwargs, dict), (
-        f"override_config_kwargs must be a dict, got {type(override_config_kwargs)}"
-    )
+    assert isinstance(
+        override_config_kwargs, dict
+    ), f"override_config_kwargs must be a dict, got {type(override_config_kwargs)}"
     module_config = AutoConfig.from_pretrained(model_name, trust_remote_code=trust_remote_code)
     update_model_config(module_config, override_config_kwargs)
 
@@ -93,7 +95,9 @@ def get_generation_config(
             return None
 
 
-def create_huggingface_actor(model_name: str, override_config_kwargs=None, automodel_kwargs=None) -> nn.Module:
+def create_huggingface_actor(
+    model_name: str, override_config_kwargs=None, automodel_kwargs=None
+) -> nn.Module:
     """
 
     Args:
@@ -107,17 +111,21 @@ def create_huggingface_actor(model_name: str, override_config_kwargs=None, autom
         override_config_kwargs = {}
     if automodel_kwargs is None:
         automodel_kwargs = {}
-    assert isinstance(override_config_kwargs, dict), (
-        f"override_config_kwargs must be a dict, got {type(override_config_kwargs)}"
-    )
+    assert isinstance(
+        override_config_kwargs, dict
+    ), f"override_config_kwargs must be a dict, got {type(override_config_kwargs)}"
     module_config = get_huggingface_actor_config(
-        model_name, override_config_kwargs, trust_remote_code=automodel_kwargs.get("trust_remote_code", False)
+        model_name,
+        override_config_kwargs,
+        trust_remote_code=automodel_kwargs.get("trust_remote_code", False),
     )
     module: nn.Module = AutoModelForCausalLM.from_config(module_config, **automodel_kwargs)
     return module
 
 
-def create_huggingface_critic(model_name: str, override_config_kwargs=None, automodel_kwargs=None) -> nn.Module:
+def create_huggingface_critic(
+    model_name: str, override_config_kwargs=None, automodel_kwargs=None
+) -> nn.Module:
     """
 
     Args:
@@ -206,7 +214,9 @@ def create_random_mask(
     # TODO: we can make this faster
     for i in range(batch_size):
         num_left_padding = np.random.randint(low=0, high=max_left_padding + 1, dtype=np.int64)
-        num_valid = np.random.randint(low=min_num_valid_tokens, high=max_num_valid_tokens + 1, dtype=np.int64)
+        num_valid = np.random.randint(
+            low=min_num_valid_tokens, high=max_num_valid_tokens + 1, dtype=np.int64
+        )
 
         for index in range(num_left_padding):
             masks[i, index] = 0
@@ -282,7 +292,9 @@ def check_target_modules(config, key: str) -> bool:
         # this module is specified directly in target_modules
         target_module_found = True
     else:
-        target_module_found = any(key.endswith(f".{target_key}") for target_key in config.target_modules)
+        target_module_found = any(
+            key.endswith(f".{target_key}") for target_key in config.target_modules
+        )
 
         layer_indexes = getattr(config, "layers_to_transform", None)
         layers_pattern = getattr(config, "layers_pattern", None)
@@ -297,7 +309,9 @@ def check_target_modules(config, key: str) -> bool:
             if layers_pattern is None or len(layers_pattern) == 0:
                 layer_index = re.match(r".*\.[^.]*\.(\d+)\.", key)
             else:
-                layers_pattern = [layers_pattern] if isinstance(layers_pattern, str) else layers_pattern
+                layers_pattern = (
+                    [layers_pattern] if isinstance(layers_pattern, str) else layers_pattern
+                )
                 for pattern in layers_pattern:
                     layer_index = re.match(rf".*\.{pattern}\.(\d+)\.", key)
                     if layer_index is not None:
@@ -355,13 +369,24 @@ def normalize_pp_vpp_params(params, num_hidden_layers, layer_name="layers"):
         for vpp_rank in range(vpp_size):
             for name, param in params[pp_rank][vpp_rank].items():
                 normalized_name = normalize_model_name(
-                    name, pp_rank, vpp_rank, pp_size, vpp_size, num_hidden_layers, layer_name=layer_name
+                    name,
+                    pp_rank,
+                    vpp_rank,
+                    pp_size,
+                    vpp_size,
+                    num_hidden_layers,
+                    layer_name=layer_name,
                 )
                 yield normalized_name, param
 
 
 def get_parallel_model_from_config(
-    config, megatron_config, pre_process=None, post_process=None, share_embeddings_and_output_weights=False, value=False
+    config,
+    megatron_config,
+    pre_process=None,
+    post_process=None,
+    share_embeddings_and_output_weights=False,
+    value=False,
 ):
     from megatron.core import ModelParallelConfig
 
@@ -378,7 +403,9 @@ def get_parallel_model_from_config(
     return model
 
 
-def _get_parallel_model_architecture_from_config(config: PretrainedConfig, value=False) -> type[nn.Module]:
+def _get_parallel_model_architecture_from_config(
+    config: PretrainedConfig, value=False
+) -> type[nn.Module]:
     architectures = getattr(config, "architectures", [])
     for arch in architectures:
         model_cls = ModelRegistry.load_model_cls(arch, value)
@@ -407,16 +434,22 @@ def _load_hf_model(config, model_config, is_value_model, local_cache_path):
 
         print(f"start download from {config.model.path}")
         local_model_path = copy_to_local(
-            src=config.model.path, cache_dir=local_cache_path, use_shm=config.model.get("use_shm", False)
+            src=config.model.path,
+            cache_dir=local_cache_path,
+            use_shm=config.model.get("use_shm", False),
         )
         print("finish download")
     else:
         local_model_path = config.model.path
         print(f"load from local dir {local_model_path}")
 
-    src_rank = _megatron_calc_global_rank(tp_rank=0, dp_rank=0, pp_rank=0, cp_rank=mpu.get_context_parallel_rank())
+    src_rank = _megatron_calc_global_rank(
+        tp_rank=0, dp_rank=0, pp_rank=0, cp_rank=mpu.get_context_parallel_rank()
+    )
     cpu_init_weights = lambda: torch.device("cpu")
-    init_context = init_empty_weights if torch.distributed.get_rank() != src_rank else cpu_init_weights
+    init_context = (
+        init_empty_weights if torch.distributed.get_rank() != src_rank else cpu_init_weights
+    )
     with init_context(), warnings.catch_warnings():
         warnings.simplefilter("ignore")
         # TODO: to find a better way to load mistral7b-rm lm_head
@@ -451,7 +484,9 @@ def get_hf_model_path(config, local_cache_path="~/.cache/verl/rlhf"):
         from verl.utils.fs import copy_to_local
 
         local_model_path = copy_to_local(
-            src=config.model.path, cache_dir=local_cache_path, use_shm=config.model.get("use_shm", False)
+            src=config.model.path,
+            cache_dir=local_cache_path,
+            use_shm=config.model.get("use_shm", False),
         )
     else:
         local_model_path = config.model.path
@@ -459,7 +494,12 @@ def get_hf_model_path(config, local_cache_path="~/.cache/verl/rlhf"):
 
 
 def load_megatron_model_weights(
-    config, model_config, parallel_model, params_dtype, is_value_model=False, local_cache_path="~/.cache/verl/rlhf"
+    config,
+    model_config,
+    parallel_model,
+    params_dtype,
+    is_value_model=False,
+    local_cache_path="~/.cache/verl/rlhf",
 ):
     """Load weights for verl customized model."""
     architectures, model, state_dict, is_value_model = _load_hf_model(
@@ -484,10 +524,17 @@ def load_megatron_model_weights(
 
 
 def load_megatron_gptmodel_weights(
-    config, model_config, parallel_model, params_dtype, is_value_model=False, local_cache_path="~/.cache/verl/rlhf"
+    config,
+    model_config,
+    parallel_model,
+    params_dtype,
+    is_value_model=False,
+    local_cache_path="~/.cache/verl/rlhf",
 ):
     """Load weights for mcore GPT model."""
-    _, model, state_dict, is_value_model = _load_hf_model(config, model_config, is_value_model, local_cache_path)
+    _, model, state_dict, is_value_model = _load_hf_model(
+        config, model_config, is_value_model, local_cache_path
+    )
 
     from verl.models.mcore.loader import load_state_dict_to_megatron_gptmodel
 
@@ -555,7 +602,12 @@ def load_mcore_dist_weights(parallel_model, dist_weight_path, is_value_model=Fal
 
 
 def get_parallel_gptmodel_from_config(
-    tfconfig, hf_config, pre_process=None, post_process=None, share_embeddings_and_output_weights=False, value=False
+    tfconfig,
+    hf_config,
+    pre_process=None,
+    post_process=None,
+    share_embeddings_and_output_weights=False,
+    value=False,
 ):
     from megatron.core.models.gpt.gpt_layer_specs import get_gpt_decoder_block_spec
     from megatron.core.models.gpt.gpt_model import GPTModel
@@ -565,7 +617,9 @@ def get_parallel_gptmodel_from_config(
     transformer_layer_spec = get_gpt_decoder_block_spec(tfconfig, use_transformer_engine=use_te)
     rope_scaling_args = {}
     if hf_config.rope_scaling is not None:
-        assert hf_config.rope_scaling["type"] == "linear", "only linear scaling is supported for now"
+        assert (
+            hf_config.rope_scaling["type"] == "linear"
+        ), "only linear scaling is supported for now"
         rope_scaling_args["seq_len_interpolation_factor"] = hf_config.rope_scaling["factor"]
     parallel_model = GPTModel(
         config=tfconfig,
@@ -621,7 +675,11 @@ def patch_valuehead_model(model) -> None:
 
 
 def load_valuehead_model(local_path, torch_dtype, model_config, trust_remote_code):
-    from transformers import AutoModelForCausalLM, AutoModelForTokenClassification, AutoModelForVision2Seq
+    from transformers import (
+        AutoModelForCausalLM,
+        AutoModelForTokenClassification,
+        AutoModelForVision2Seq,
+    )
 
     try:
         model = AutoModelForTokenClassification.from_pretrained(

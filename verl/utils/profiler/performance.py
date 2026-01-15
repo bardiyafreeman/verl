@@ -60,7 +60,9 @@ def _get_current_mem_info(unit: str = "GB", precision: int = 2) -> tuple[str]:
     return mem_allocated, mem_reserved, mem_used, mem_total
 
 
-def log_gpu_memory_usage(head: str, logger: logging.Logger = None, level=logging.DEBUG, rank: int = 0):
+def log_gpu_memory_usage(
+    head: str, logger: logging.Logger = None, level=logging.DEBUG, rank: int = 0
+):
     """Log GPU memory usage information.
 
     Args:
@@ -93,7 +95,13 @@ class GPUMemoryLogger(DecoratorLoggerBase):
         ...     return
     """
 
-    def __init__(self, role: str, logger: logging.Logger = None, level=logging.DEBUG, log_only_rank_0: bool = True):
+    def __init__(
+        self,
+        role: str,
+        logger: logging.Logger = None,
+        level=logging.DEBUG,
+        log_only_rank_0: bool = True,
+    ):
         if dist.is_initialized() and dist.get_world_size() > 1:
             rank = dist.get_rank()
         else:
@@ -196,7 +204,8 @@ def marked_timer(
 
 
 def reduce_timing(
-    timing_raw: dict[str, float], reduce_op: torch.distributed.ReduceOp = torch.distributed.ReduceOp.AVG
+    timing_raw: dict[str, float],
+    reduce_op: torch.distributed.ReduceOp = torch.distributed.ReduceOp.AVG,
 ) -> dict[str, float]:
     """Reduce timing information across all processes.
 
@@ -230,7 +239,9 @@ def topk_reduce_ratio_min_max(timing: float, k: int = 10) -> tuple[float, float,
 
     world_size = dist.get_world_size()
     timing_tensor = torch.tensor(timing, dtype=torch.float32, device=get_device_id())
-    tensor_list = [torch.zeros(1, dtype=torch.float32, device=get_device_id()) for _ in range(world_size)]
+    tensor_list = [
+        torch.zeros(1, dtype=torch.float32, device=get_device_id()) for _ in range(world_size)
+    ]
     torch.distributed.all_gather(tensor_list, timing_tensor)
     tensor_stack = torch.stack(tensor_list)
     timing_min = tensor_stack.min().cpu().item()

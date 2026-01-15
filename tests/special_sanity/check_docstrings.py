@@ -130,7 +130,9 @@ def main():
     print("=" * 60)
 
     if all_missing_docstrings:
-        print(f"\nSUMMARY: Found {len(all_missing_docstrings)} functions/classes missing docstrings:")
+        print(
+            f"\nSUMMARY: Found {len(all_missing_docstrings)} functions/classes missing docstrings:"
+        )
         print("-" * 60)
 
         by_file = {}
@@ -146,7 +148,9 @@ def main():
 
         print(f"\nTotal missing docstrings: {len(all_missing_docstrings)}")
 
-        raise Exception(f"Found {len(all_missing_docstrings)} functions/classes without proper docstrings!")
+        raise Exception(
+            f"Found {len(all_missing_docstrings)} functions/classes without proper docstrings!"
+        )
 
     else:
         print("\n✅ All functions and classes have proper docstrings!")

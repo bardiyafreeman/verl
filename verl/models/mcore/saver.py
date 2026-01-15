@@ -41,9 +41,9 @@ def _megatron_calc_global_rank(
 
     # Verify total GPU count matches (must be consistent with parallel_state.py)
     total_size = tp_size * dp_size * pp_size * cp_size
-    assert total_size == torch.distributed.get_world_size(), (
-        f"{tp_size}x{dp_size}x{pp_size}x{cp_size} != {torch.distributed.get_world_size()}"
-    )
+    assert (
+        total_size == torch.distributed.get_world_size()
+    ), f"{tp_size}x{dp_size}x{pp_size}x{cp_size} != {torch.distributed.get_world_size()}"
 
     # Core calculation logic (corresponds to RankGenerator order parameter)
     # Assumes default order is "tp-cp-ep-dp-pp"
@@ -69,7 +69,8 @@ def _megatron_calc_layer_map(config):
     for pp_rank_idx in range(pp_size):
         for virtual_pp_rank_idx in range(virtual_pp_size):
             layer_offset = (
-                virtual_pp_rank_idx * (config.num_hidden_layers // virtual_pp_size) + pp_rank_idx * num_layers_per_model
+                virtual_pp_rank_idx * (config.num_hidden_layers // virtual_pp_size)
+                + pp_rank_idx * num_layers_per_model
             )
             for layer_idx in range(num_layers_per_model):
                 layer_map[layer_offset + layer_idx] = (
@@ -80,7 +81,9 @@ def _megatron_calc_layer_map(config):
     return layer_map
 
 
-def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=False, tie_word_embeddings=False):
+def merge_megatron_ckpt_gptmodel(
+    wrapped_models, config, dtype, is_value_model=False, tie_word_embeddings=False
+):
     """Merge sharded parameters of a Megatron module into a merged checkpoint.
 
     Args:
@@ -123,10 +126,10 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
 
     for i, wrapped_model in enumerate(wrapped_models):
         models[i] = unwrap_model(wrapped_model, (torchDDP, LocalDDP, Float16Module))
-        assert len(models[i].decoder.layers) == num_layers_per_model, (
-            "len model layers {} not equal to num_layers_per_model {}".format(
-                len(models[i].decoder.layers), num_layers_per_model
-            )
+        assert (
+            len(models[i].decoder.layers) == num_layers_per_model
+        ), "len model layers {} not equal to num_layers_per_model {}".format(
+            len(models[i].decoder.layers), num_layers_per_model
         )
 
     state_dict = dict()
@@ -142,7 +145,9 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
         """broadcast tensor across mp_group"""
         nonlocal state_dict
         nonlocal mp_group
-        src_rank = _megatron_calc_global_rank(tp_rank=0, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank)
+        src_rank = _megatron_calc_global_rank(
+            tp_rank=0, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank
+        )
 
         if torch.distributed.get_rank() == src_rank:
             if tensor is None:
@@ -177,13 +182,17 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
         if torch.distributed.get_rank() == 0:
             state_dict[name] = _get_cpu_tensor(weight)
 
-    def _broadcast_tp_shard_tensor(tensor, name, src_pp_rank, concat_dim=0, mutate_func=None) -> torch.Tensor:
+    def _broadcast_tp_shard_tensor(
+        tensor, name, src_pp_rank, concat_dim=0, mutate_func=None
+    ) -> torch.Tensor:
         """broadcast tensor in tp shards across mp_group"""
         nonlocal state_dict
         nonlocal mp_group
         # tp_rank = mpu.get_tensor_model_parallel_rank()
         tp_size = mpu.get_tensor_model_parallel_world_size()
-        src_rank = _megatron_calc_global_rank(tp_rank=0, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank)
+        src_rank = _megatron_calc_global_rank(
+            tp_rank=0, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank
+        )
 
         chunk_shape = tensor.shape if torch.distributed.get_rank() == src_rank else None
 
@@ -205,7 +214,9 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
         chunk_tensors = [None] * tp_size
 
         for i in range(tp_size):
-            cur_src_rank = _megatron_calc_global_rank(tp_rank=i, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank)
+            cur_src_rank = _megatron_calc_global_rank(
+                tp_rank=i, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank
+            )
             sync_tensor = tensor if torch.distributed.get_rank() == cur_src_rank else buffer_tensor
             dist.broadcast(sync_tensor, src=cur_src_rank, group=mp_group)
 
@@ -224,7 +235,9 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
         nonlocal mp_group
         # tp_rank = mpu.get_tensor_model_parallel_rank()
         tp_size = mpu.get_tensor_model_parallel_world_size()
-        src_rank = _megatron_calc_global_rank(tp_rank=0, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank)
+        src_rank = _megatron_calc_global_rank(
+            tp_rank=0, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank
+        )
 
         chunk_shape = tensor.shape if torch.distributed.get_rank() == src_rank else None
 
@@ -246,7 +259,9 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
         chunk_tensors = [None] * tp_size
 
         for i in range(tp_size):
-            cur_src_rank = _megatron_calc_global_rank(tp_rank=i, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank)
+            cur_src_rank = _megatron_calc_global_rank(
+                tp_rank=i, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank
+            )
             sync_tensor = tensor if torch.distributed.get_rank() == cur_src_rank else buffer_tensor
             dist.broadcast(sync_tensor, src=cur_src_rank, group=mp_group)
 
@@ -259,7 +274,9 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
             gate_weight_list = []
             up_weight_list = []
             for i in range(tp_size):
-                gate_up_weight_tp = full_tensor[intermediate_size_tp * 2 * i : intermediate_size_tp * 2 * (i + 1)]
+                gate_up_weight_tp = full_tensor[
+                    intermediate_size_tp * 2 * i : intermediate_size_tp * 2 * (i + 1)
+                ]
                 gate_weight_tp = gate_up_weight_tp[:intermediate_size_tp]
                 up_weight_tp = gate_up_weight_tp[intermediate_size_tp:]
                 gate_weight_list.append(gate_weight_tp)
@@ -274,7 +291,9 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
         nonlocal mp_group
         # tp_rank = mpu.get_tensor_model_parallel_rank()
         tp_size = mpu.get_tensor_model_parallel_world_size()
-        src_rank = _megatron_calc_global_rank(tp_rank=0, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank)
+        src_rank = _megatron_calc_global_rank(
+            tp_rank=0, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank
+        )
 
         chunk_shape = tensor.shape if torch.distributed.get_rank() == src_rank else None
 
@@ -296,7 +315,9 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
         chunk_tensors = [None] * tp_size
 
         for i in range(tp_size):
-            cur_src_rank = _megatron_calc_global_rank(tp_rank=i, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank)
+            cur_src_rank = _megatron_calc_global_rank(
+                tp_rank=i, dp_rank=0, pp_rank=src_pp_rank, cp_rank=cp_rank
+            )
             sync_tensor = tensor if torch.distributed.get_rank() == cur_src_rank else buffer_tensor
             dist.broadcast(sync_tensor, src=cur_src_rank, group=mp_group)
 
@@ -308,14 +329,18 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
             q_weight_list = []
             k_weight_list = []
             v_weight_list = []
-            hidden_size_per_head = getattr(config, "head_dim", config.hidden_size // config.num_attention_heads)
+            hidden_size_per_head = getattr(
+                config, "head_dim", config.hidden_size // config.num_attention_heads
+            )
 
             if config.num_key_value_heads >= tp_size:
                 q_size_tp = hidden_size_per_head * config.num_attention_heads // tp_size
                 kv_size_tp = hidden_size_per_head * config.num_key_value_heads // tp_size
                 total_size = q_size_tp + 2 * kv_size_tp
                 for i in range(tp_size):
-                    num_query_groups_per_partition = wrapped_models[0].config.num_query_groups // tp_size
+                    num_query_groups_per_partition = (
+                        wrapped_models[0].config.num_query_groups // tp_size
+                    )
                     qkv_part = full_tensor[i * total_size : (i + 1) * total_size]
                     q_size_chunk = q_size_tp // num_query_groups_per_partition
                     kv_size_chunk = kv_size_tp // num_query_groups_per_partition
@@ -331,7 +356,9 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
                 kv_size_tp = hidden_size_per_head
                 total_size = q_size_tp + 2 * kv_size_tp
                 for i in range(tp_size):
-                    num_query_groups_per_partition = wrapped_models[0].config.num_query_groups // tp_size
+                    num_query_groups_per_partition = (
+                        wrapped_models[0].config.num_query_groups // tp_size
+                    )
                     qkv_part = full_tensor[i * total_size : (i + 1) * total_size]
                     q_size_chunk = q_size_tp // num_query_groups_per_partition
                     kv_size_chunk = kv_size_tp // num_query_groups_per_partition
@@ -459,7 +486,11 @@ def merge_megatron_ckpt_gptmodel(wrapped_models, config, dtype, is_value_model=F
 
             else:
                 _broadcast_tp_shard_tensor(
-                    getattr(gpt_model_module.output_layer, "weight", None) if pp_rank == pp_size - 1 else None,
+                    (
+                        getattr(gpt_model_module.output_layer, "weight", None)
+                        if pp_rank == pp_size - 1
+                        else None
+                    ),
                     "lm_head.weight",
                     src_pp_rank=pp_size - 1,
                 )
@@ -487,7 +518,9 @@ def merge_megatron_ckpt_gptmodel_qwen2_5_vl(
     raise NotImplementedError("merge_megatron_ckpt_gptmodel_qwen2_5_vl is not implemented")
 
 
-def merge_megatron_ckpt_gptmodel_dpskv3(wrapped_models, config, dtype, is_value_model=False, tie_word_embeddings=False):
+def merge_megatron_ckpt_gptmodel_dpskv3(
+    wrapped_models, config, dtype, is_value_model=False, tie_word_embeddings=False
+):
     raise NotImplementedError("merge_megatron_ckpt_gptmodel_dpskv3 is not implemented")
 
 

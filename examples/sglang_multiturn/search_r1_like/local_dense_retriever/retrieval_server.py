@@ -89,11 +89,16 @@ class Encoder:
         if "bge" in self.model_name.lower():
             if is_query:
                 query_list = [
-                    f"Represent this sentence for searching relevant passages: {query}" for query in query_list
+                    f"Represent this sentence for searching relevant passages: {query}"
+                    for query in query_list
                 ]
 
         inputs = self.tokenizer(
-            query_list, max_length=self.max_length, padding=True, truncation=True, return_tensors="pt"
+            query_list,
+            max_length=self.max_length,
+            padding=True,
+            truncation=True,
+            return_tensors="pt",
         )
         inputs = {k: v.cuda() for k, v in inputs.items()}
 
@@ -107,7 +112,10 @@ class Encoder:
         else:
             output = self.model(**inputs, return_dict=True)
             query_emb = pooling(
-                output.pooler_output, output.last_hidden_state, inputs["attention_mask"], self.pooling_method
+                output.pooler_output,
+                output.last_hidden_state,
+                inputs["attention_mask"],
+                self.pooling_method,
             )
             if "dpr" not in self.model_name.lower():
                 query_emb = torch.nn.functional.normalize(query_emb, dim=-1)
@@ -173,7 +181,9 @@ class BM25Retriever(BaseRetriever):
             hits = hits[:num]
 
         if self.contain_doc:
-            all_contents = [json.loads(self.searcher.doc(hit.docid).raw())["contents"] for hit in hits]
+            all_contents = [
+                json.loads(self.searcher.doc(hit.docid).raw())["contents"] for hit in hits
+            ]
             results = [
                 {
                     "title": content.split("\n")[0].strip('"'),
@@ -245,7 +255,9 @@ class DenseRetriever(BaseRetriever):
 
         results = []
         scores = []
-        for start_idx in tqdm(range(0, len(query_list), self.batch_size), desc="Retrieval process: "):
+        for start_idx in tqdm(
+            range(0, len(query_list), self.batch_size), desc="Retrieval process: "
+        ):
             query_batch = query_list[start_idx : start_idx + self.batch_size]
             batch_emb = self.encoder.encode(query_batch)
             batch_scores, batch_idxs = self.index.search(batch_emb, k=num)
@@ -376,7 +388,10 @@ def retrieve_endpoint(request: QueryRequest):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Launch the local faiss retriever.")
     parser.add_argument(
-        "--index_path", type=str, default="/home/peterjin/mnt/index/wiki-18/e5_Flat.index", help="Corpus indexing file."
+        "--index_path",
+        type=str,
+        default="/home/peterjin/mnt/index/wiki-18/e5_Flat.index",
+        help="Corpus indexing file.",
     )
     parser.add_argument(
         "--corpus_path",
@@ -384,10 +399,17 @@ if __name__ == "__main__":
         default="/home/peterjin/mnt/data/retrieval-corpus/wiki-18.jsonl",
         help="Local corpus file.",
     )
-    parser.add_argument("--topk", type=int, default=3, help="Number of retrieved passages for one query.")
-    parser.add_argument("--retriever_name", type=str, default="e5", help="Name of the retriever model.")
     parser.add_argument(
-        "--retriever_model", type=str, default="intfloat/e5-base-v2", help="Path of the retriever model."
+        "--topk", type=int, default=3, help="Number of retrieved passages for one query."
+    )
+    parser.add_argument(
+        "--retriever_name", type=str, default="e5", help="Name of the retriever model."
+    )
+    parser.add_argument(
+        "--retriever_model",
+        type=str,
+        default="intfloat/e5-base-v2",
+        help="Path of the retriever model.",
     )
     parser.add_argument("--faiss_gpu", action="store_true", help="Use GPU for computation")
 

@@ -101,7 +101,9 @@ class Qwen2_5VLModel(MegatronModule):
         for layer_spec in language_transformer_layer_spec.layer_specs:
             layer_spec.submodules.self_attention.module = Qwen2_5VLSelfAttention
 
-        logging.getLogger(__name__).warning("Qwen2VL model is under development and may be missing features.")
+        logging.getLogger(__name__).warning(
+            "Qwen2VL model is under development and may be missing features."
+        )
 
         self.pre_process = pre_process
         self.post_process = post_process
@@ -115,7 +117,9 @@ class Qwen2_5VLModel(MegatronModule):
         self.image_token_id = image_token_id
         self.video_token_id = video_token_id
 
-        self.square_merge_size = vision_projection_config.ffn_hidden_size // vision_transformer_config.hidden_size
+        self.square_merge_size = (
+            vision_projection_config.ffn_hidden_size // vision_transformer_config.hidden_size
+        )
 
         # This attribute is needed to check if an all-reduce is required
         # on the word embeddings inside `finalize_model_grads._allreduce_word_embedding_grads`.
@@ -147,7 +151,9 @@ class Qwen2_5VLModel(MegatronModule):
             scatter_embedding_sequence_parallel=False,
         )
 
-        self.share_embeddings_and_output_weights = self.language_model.share_embeddings_and_output_weights
+        self.share_embeddings_and_output_weights = (
+            self.language_model.share_embeddings_and_output_weights
+        )
 
     def shared_embedding_or_output_weight(self):
         """This is a convenience method to surface the language model's word embeddings, which is
@@ -168,7 +174,9 @@ class Qwen2_5VLModel(MegatronModule):
         else:
             self.language_model.set_input_tensor(input_tensor[0])
 
-    def freeze(self, freeze_language_model: bool, freeze_vision_model: bool, freeze_vision_projection: bool):
+    def freeze(
+        self, freeze_language_model: bool, freeze_vision_model: bool, freeze_vision_projection: bool
+    ):
         """Freeze model modules.
 
         Make specific modules non-trainable by setting requires_grad to False for the module's parameters.
@@ -238,10 +246,12 @@ class Qwen2_5VLModel(MegatronModule):
             vision_data = torch.cat([vision_data, pixel_values_videos], dim=0)
             video_start_index = image_mask.sum().item() + video_mask.sum().item()
         use_inference_kv_cache = (
-            inference_params is not None and "image_tokens_count" in inference_params.key_value_memory_dict
+            inference_params is not None
+            and "image_tokens_count" in inference_params.key_value_memory_dict
         )
         use_inference_kv_cache = (
-            inference_params is not None and "image_tokens_count" in inference_params.key_value_memory_dict
+            inference_params is not None
+            and "image_tokens_count" in inference_params.key_value_memory_dict
         )
         if use_inference_kv_cache:
             raise NotImplementedError()
@@ -316,14 +326,19 @@ class Qwen2_5VLModel(MegatronModule):
                     position_ids=None,  # NOTE: disable
                 )  # [text_seq_len, b, h_language]
             if self.config.sequence_parallel:
-                combined_embeddings = tensor_parallel.scatter_to_sequence_parallel_region(combined_embeddings)
+                combined_embeddings = tensor_parallel.scatter_to_sequence_parallel_region(
+                    combined_embeddings
+                )
                 combined_embeddings = combined_embeddings.contiguous()
         else:
             combined_embeddings = None
         from .rope_utils import get_rope_index
 
         position_ids, _ = get_rope_index(
-            input_ids, image_grid_thw=image_grid_thw, video_grid_thw=video_grid_thw, attention_mask=attention_mask
+            input_ids,
+            image_grid_thw=image_grid_thw,
+            video_grid_thw=video_grid_thw,
+            attention_mask=attention_mask,
         )
 
         output = self.language_model(

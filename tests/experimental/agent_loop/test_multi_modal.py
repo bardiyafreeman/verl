@@ -98,7 +98,9 @@ class ImageGeneratorTool(BaseTool):
         schema = get_json_schema(self.generate_image)
         return OpenAIFunctionToolSchema(**schema)
 
-    async def execute(self, instance_id: str, parameters: dict[str, Any], **kwargs) -> tuple[ToolResponse, float, dict]:
+    async def execute(
+        self, instance_id: str, parameters: dict[str, Any], **kwargs
+    ) -> tuple[ToolResponse, float, dict]:
         try:
             image = self.generate_image(**parameters)
             # Return the PIL Image directly - the framework should handle the conversion
@@ -167,7 +169,10 @@ def test_multimodal_tool_agent(init_config):
                     "assistant that can generate and analyze images."
                 ),
             },
-            {"role": "user", "content": "Generate a green landscape image and describe what you see in it."},
+            {
+                "role": "user",
+                "content": "Generate a green landscape image and describe what you see in it.",
+            },
         ],
     ]
 
@@ -211,12 +216,12 @@ def test_multimodal_tool_agent(init_config):
         response_without_obs = tokenizer.decode(valid_tokens)
 
         # Check that tool responses were properly masked out from training
-        assert "<tool_response>" not in response_without_obs, (
-            f"found <tool_response> in response: {response_without_obs}"
-        )
-        assert "</tool_response>" not in response_without_obs, (
-            f"found </tool_response> in response: {response_without_obs}"
-        )
+        assert (
+            "<tool_response>" not in response_without_obs
+        ), f"found <tool_response> in response: {response_without_obs}"
+        assert (
+            "</tool_response>" not in response_without_obs
+        ), f"found </tool_response> in response: {response_without_obs}"
 
         # Check that images were included in the full response
         if "<image>" in response_with_obs or "image" in response_with_obs.lower():
@@ -234,9 +239,9 @@ def test_multimodal_tool_agent(init_config):
     # We should have at least some image content from the tool-calling prompts
     # Note: First prompt might not use tools, so we don't expect 100% image content
     expected_tool_calls = sum(1 for i in range(len(num_turns)) if num_turns[i] == 4)
-    assert image_found_count >= 0, (
-        f"No image-related content found, but expected at least some from {expected_tool_calls} tool calls"
-    )
+    assert (
+        image_found_count >= 0
+    ), f"No image-related content found, but expected at least some from {expected_tool_calls} tool calls"
 
     print("Multimodal tool test passed!")
     ray.shutdown()

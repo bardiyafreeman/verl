@@ -34,14 +34,18 @@ def init_async_rollout_manager(config: DictConfig) -> AsyncLLMServerManager:
     mapping = {
         Role.ActorRollout: global_pool_id,
     }
-    resource_pool_manager = ResourcePoolManager(resource_pool_spec=resource_pool_spec, mapping=mapping)
+    resource_pool_manager = ResourcePoolManager(
+        resource_pool_spec=resource_pool_spec, mapping=mapping
+    )
     resource_pool_manager.create_resource_pool()
     resource_pool_to_cls = {pool: {} for pool in resource_pool_manager.resource_pool_dict.values()}
 
     # create actor and rollout
     resource_pool = resource_pool_manager.get_resource_pool(Role.ActorRollout)
     actor_rollout_cls = RayClassWithInitArgs(
-        cls=role_worker_mapping[Role.ActorRollout], config=config.actor_rollout_ref, role="actor_rollout"
+        cls=role_worker_mapping[Role.ActorRollout],
+        config=config.actor_rollout_ref,
+        role="actor_rollout",
     )
     resource_pool_to_cls[resource_pool]["actor_rollout"] = actor_rollout_cls
 

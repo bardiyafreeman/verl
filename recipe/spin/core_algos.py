@@ -51,7 +51,9 @@ def get_kl_controller(kl_ctrl):
         return FixedKLController(kl_coef=kl_ctrl.kl_coef)
     elif kl_ctrl.type == "adaptive":
         assert kl_ctrl.horizon > 0, f"horizon must be larger than 0. Got {kl_ctrl.horizon}"
-        return AdaptiveKLController(init_kl_coef=kl_ctrl.kl_coef, target_kl=kl_ctrl.target_kl, horizon=kl_ctrl.horizon)
+        return AdaptiveKLController(
+            init_kl_coef=kl_ctrl.kl_coef, target_kl=kl_ctrl.target_kl, horizon=kl_ctrl.horizon
+        )
     else:
         raise NotImplementedError
 
@@ -83,7 +85,9 @@ def compute_onlinedpo_pref(
             f"{token_level_rewards.shape}, {response_mask.shape}"
         )
     if token_level_rewards.shape != response_mask.shape:
-        raise ValueError(f"Shape mismatch between rewards {token_level_rewards.shape} and mask {response_mask.shape}")
+        raise ValueError(
+            f"Shape mismatch between rewards {token_level_rewards.shape} and mask {response_mask.shape}"
+        )
 
     # 1. Calculate Sequence Scores
     scores = (token_level_rewards * response_mask).sum(dim=-1)
@@ -149,11 +153,16 @@ def compute_online_dpo_loss(
     logits = pi_logratios - ref_logratios
 
     if loss_type == "sigmoid":
-        losses = -F.logsigmoid(beta * logits) * (1 - label_smoothing) - F.logsigmoid(-beta * logits) * label_smoothing
+        losses = (
+            -F.logsigmoid(beta * logits) * (1 - label_smoothing)
+            - F.logsigmoid(-beta * logits) * label_smoothing
+        )
     elif loss_type == "ipo":
         losses = (logits - 1 / (2 * beta)) ** 2
     else:
-        raise ValueError(f"Unsupported loss_type: {loss_type}. Choose 'sigmoid', 'ipo', or 'hinge'.")
+        raise ValueError(
+            f"Unsupported loss_type: {loss_type}. Choose 'sigmoid', 'ipo', or 'hinge'."
+        )
 
     return losses.mean()
 

@@ -26,7 +26,9 @@ from verl.workers.rollout.schemas import (
 )
 
 
-def _test_add_tool_response_messages_image_delta(processor, image_list, description_list, resize_image=False):
+def _test_add_tool_response_messages_image_delta(
+    processor, image_list, description_list, resize_image=False
+):
     assert len(image_list) == len(description_list)
     # Get the smallest dimensions across all images
     processed_images = []
@@ -46,9 +48,7 @@ def _test_add_tool_response_messages_image_delta(processor, image_list, descript
         processed_images = processed_images_resized
 
     # Initial message history
-    system_prompt = (
-        "You will be provided with an image. Describe this image and then generate a new image for the next round"
-    )
+    system_prompt = "You will be provided with an image. Describe this image and then generate a new image for the next round"
     messages = [
         {
             "role": "system",
@@ -149,14 +149,19 @@ def _test_add_tool_response_messages_image_delta(processor, image_list, descript
 
 
 @pytest.mark.skipif(
-    hf_processor("Qwen/Qwen2.5-VL-3B-Instruct") is None, reason="Processor not available for Qwen/Qwen2.5-VL-B-Instruct"
+    hf_processor("Qwen/Qwen2.5-VL-3B-Instruct") is None,
+    reason="Processor not available for Qwen/Qwen2.5-VL-B-Instruct",
 )
 def test_add_tool_response_messages_image_delta():
     processor = hf_processor("Qwen/Qwen2.5-VL-3B-Instruct")
 
     # From Qwen2.5-VL-3B-Instruct HF example
-    img_1_url = {"image": "https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-VL/assets/demo.jpeg"}
-    img_1_description = "A woman sits on the beach at sunset, smiling as she shares a high five with her large dog."
+    img_1_url = {
+        "image": "https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-VL/assets/demo.jpeg"
+    }
+    img_1_description = (
+        "A woman sits on the beach at sunset, smiling as she shares a high five with her large dog."
+    )
     # GitHub Logo
     img_2_url = {"image": "https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png"}
     img_2_description = "A GitHub Logo image"
@@ -166,18 +171,25 @@ def test_add_tool_response_messages_image_delta():
 
     image_list = [img_1_url, img_2_url, img_3_url]
     description_list = [img_1_description, img_2_description, img_3_description]
-    _test_add_tool_response_messages_image_delta(processor, image_list, description_list, resize_image=False)
+    _test_add_tool_response_messages_image_delta(
+        processor, image_list, description_list, resize_image=False
+    )
 
 
 @pytest.mark.skipif(
-    hf_processor("Qwen/Qwen2.5-VL-3B-Instruct") is None, reason="Processor not available for Qwen/Qwen2.5-VL-B-Instruct"
+    hf_processor("Qwen/Qwen2.5-VL-3B-Instruct") is None,
+    reason="Processor not available for Qwen/Qwen2.5-VL-B-Instruct",
 )
 def test_add_tool_response_messages_image_delta_resize_image():
     processor = hf_processor("Qwen/Qwen2.5-VL-3B-Instruct")
 
     # From Qwen2.5-VL-3B-Instruct HF example
-    img_1_url = {"image": "https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-VL/assets/demo.jpeg"}
-    img_1_description = "A woman sits on the beach at sunset, smiling as she shares a high five with her large dog."
+    img_1_url = {
+        "image": "https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-VL/assets/demo.jpeg"
+    }
+    img_1_description = (
+        "A woman sits on the beach at sunset, smiling as she shares a high five with her large dog."
+    )
     # GitHub Logo
     img_2_url = {"image": "https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png"}
     img_2_description = "A GitHub Logo image"
@@ -187,4 +199,6 @@ def test_add_tool_response_messages_image_delta_resize_image():
 
     image_list = [img_1_url, img_2_url, img_3_url]
     description_list = [img_1_description, img_2_description, img_3_description]
-    _test_add_tool_response_messages_image_delta(processor, image_list, description_list, resize_image=True)
+    _test_add_tool_response_messages_image_delta(
+        processor, image_list, description_list, resize_image=True
+    )

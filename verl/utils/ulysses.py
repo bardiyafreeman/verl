@@ -83,7 +83,9 @@ def gather_seq_scatter_heads(
     return x
 
 
-def gather_heads_scatter_seq(x: Tensor, head_dim: int, seq_dim: int, group: ProcessGroup = None) -> Tensor:
+def gather_heads_scatter_seq(
+    x: Tensor, head_dim: int, seq_dim: int, group: ProcessGroup = None
+) -> Tensor:
     """
     A func to sync attention result with alltoall in sequence parallel
     gather head dimension and scatter seq dim:
@@ -114,7 +116,9 @@ def _unpad_tensor(x: Tensor, dim: int, padding_size: int) -> Tensor:
     return x[slc]
 
 
-def slice_input_tensor(x: Tensor, dim: int, padding: bool = True, group: ProcessGroup = None) -> Tensor:
+def slice_input_tensor(
+    x: Tensor, dim: int, padding: bool = True, group: ProcessGroup = None
+) -> Tensor:
     group = get_ulysses_sequence_parallel_group() if group is None else group
     sp_world_size = dist.get_world_size(group)
     sp_rank = get_ulysses_sequence_parallel_rank()
@@ -139,7 +143,9 @@ def all_to_all_tensor(
 ):
     group = get_ulysses_sequence_parallel_group() if group is None else group
     seq_world_size = dist.get_world_size(group)
-    input_list = [t.contiguous() for t in torch.tensor_split(local_input, seq_world_size, scatter_dim)]
+    input_list = [
+        t.contiguous() for t in torch.tensor_split(local_input, seq_world_size, scatter_dim)
+    ]
     output_list = [torch.empty_like(input_list[0]) for _ in range(seq_world_size)]
     comm = dist.all_to_all(output_list, input_list, group=group, async_op=async_op)
     if async_op:
@@ -152,7 +158,9 @@ def all_to_all_tensor(
     return torch.cat(output_list, dim=gather_dim).contiguous()
 
 
-def all_gather_tensor(local_tensor: Tensor, group: Optional[dist.ProcessGroup] = None, async_op: bool = False):
+def all_gather_tensor(
+    local_tensor: Tensor, group: Optional[dist.ProcessGroup] = None, async_op: bool = False
+):
     group = get_ulysses_sequence_parallel_group() if group is None else group
     sp_world_size = dist.get_world_size(group=group)
     output_shape = list(local_tensor.shape)
@@ -180,7 +188,11 @@ class SeqAllToAll(torch.autograd.Function):
 
     @staticmethod
     def backward(ctx: Any, *grad_output: Tensor) -> tuple[None, Tensor, None, None]:
-        input_t = torch.cat(grad_output[1:], dim=ctx.gather_dim).contiguous() if ctx.async_op else grad_output[0]
+        input_t = (
+            torch.cat(grad_output[1:], dim=ctx.gather_dim).contiguous()
+            if ctx.async_op
+            else grad_output[0]
+        )
         return (
             None,
             all_to_all_tensor(input_t, ctx.gather_dim, ctx.scatter_dim, ctx.group, False),
@@ -275,7 +287,11 @@ def gather_outputs_and_unpad(
     return x
 
 
-def ulysses_pad(input_ids_rmpad: torch.Tensor, position_ids_rmpad: Optional[torch.Tensor] = None, sp_size: int = 1):
+def ulysses_pad(
+    input_ids_rmpad: torch.Tensor,
+    position_ids_rmpad: Optional[torch.Tensor] = None,
+    sp_size: int = 1,
+):
     if position_ids_rmpad is not None:
         assert position_ids_rmpad.size(-2) == 1
         assert input_ids_rmpad.size(-1) == position_ids_rmpad.size(-1)
@@ -294,7 +310,9 @@ def ulysses_pad(input_ids_rmpad: torch.Tensor, position_ids_rmpad: Optional[torc
 
 
 def ulysses_pad_and_slice_inputs(
-    input_ids_rmpad: torch.Tensor, position_ids_rmpad: Optional[torch.Tensor] = None, sp_size: int = 1
+    input_ids_rmpad: torch.Tensor,
+    position_ids_rmpad: Optional[torch.Tensor] = None,
+    sp_size: int = 1,
 ):
     """
     Pad and slice input_ids to be divisible by sp_size
@@ -314,7 +332,9 @@ def ulysses_pad_and_slice_inputs(
         torch.Tensor: padded and sliced position_ids
         int: pad size
     """
-    input_ids_rmpad, position_ids_rmpad, pad_size = ulysses_pad(input_ids_rmpad, position_ids_rmpad, sp_size)
+    input_ids_rmpad, position_ids_rmpad, pad_size = ulysses_pad(
+        input_ids_rmpad, position_ids_rmpad, sp_size
+    )
     input_ids_rmpad = slice_input_tensor(input_ids_rmpad, dim=1, padding=False)
     if position_ids_rmpad is not None:
         position_ids_rmpad = slice_input_tensor(position_ids_rmpad, dim=1, padding=False)
@@ -323,6 +343,6 @@ def ulysses_pad_and_slice_inputs(
 
 def validate_ulysses_config(num_heads, ulysses_sequence_size):
     if ulysses_sequence_size > 1:
-        assert num_heads % ulysses_sequence_size == 0, (
-            f"num_heads ({num_heads}) must be divisible by ulysses sequence size({ulysses_sequence_size})"
-        )
+        assert (
+            num_heads % ulysses_sequence_size == 0
+        ), f"num_heads ({num_heads}) must be divisible by ulysses sequence size({ulysses_sequence_size})"

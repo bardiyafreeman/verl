@@ -39,7 +39,9 @@ class TestMcoreEngineConfig:
         with pytest.raises(AttributeError):
             config.tensor_model_parallel_size = 2  # Frozen field
 
-    @pytest.mark.parametrize("offload_field", ["param_offload", "grad_offload", "optimizer_offload"])
+    @pytest.mark.parametrize(
+        "offload_field", ["param_offload", "grad_offload", "optimizer_offload"]
+    )
     def test_offload_flags(self, offload_field):
         config = McoreEngineConfig(**{offload_field: True})
         assert getattr(config, offload_field) is True
@@ -54,7 +56,11 @@ class TestFSDPEngineConfigCPU:
 
     @pytest.mark.parametrize(
         "offload_params",
-        [{"param_offload": True}, {"optimizer_offload": True}, {"param_offload": True, "optimizer_offload": True}],
+        [
+            {"param_offload": True},
+            {"optimizer_offload": True},
+            {"param_offload": True, "optimizer_offload": True},
+        ],
     )
     def test_offload_combinations(self, offload_params):
         config = FSDPEngineConfig(**offload_params)

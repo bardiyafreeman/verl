@@ -108,7 +108,8 @@ class TestCriticWorker(unittest.TestCase):
         )
 
         data = DataProto(
-            batch=batch, meta_info={"micro_batch_size": 2, "max_token_len": seq_len, "use_dynamic_bsz": False}
+            batch=batch,
+            meta_info={"micro_batch_size": 2, "max_token_len": seq_len, "use_dynamic_bsz": False},
         )
 
         return data
@@ -138,7 +139,10 @@ class TestCriticWorker(unittest.TestCase):
 
         data = DataProto(
             batch=batch,
-            meta_info={"global_token_num": [response_len] * batch_size, "batch_seqlens": [response_len] * batch_size},
+            meta_info={
+                "global_token_num": [response_len] * batch_size,
+                "batch_seqlens": [response_len] * batch_size,
+            },
         )
 
         return data
@@ -184,7 +188,12 @@ class TestCriticWorker(unittest.TestCase):
         self.assertIn("metrics", result.meta_info)
         metrics = result.meta_info["metrics"]
 
-        expected_keys = ["critic/vf_loss", "critic/vf_clipfrac", "critic/vpred_mean", "critic/grad_norm"]
+        expected_keys = [
+            "critic/vf_loss",
+            "critic/vf_clipfrac",
+            "critic/vpred_mean",
+            "critic/grad_norm",
+        ]
         for key in expected_keys:
             self.assertIn(key, metrics)
 

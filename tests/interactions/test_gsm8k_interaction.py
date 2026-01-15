@@ -41,7 +41,9 @@ class TestGsm8kInteraction:
         instance_id = "test_instance"
         ground_truth = "42"
 
-        result_id = await self.interaction.start_interaction(instance_id=instance_id, ground_truth=ground_truth)
+        result_id = await self.interaction.start_interaction(
+            instance_id=instance_id, ground_truth=ground_truth
+        )
 
         assert result_id == instance_id
         assert instance_id in self.interaction._instance_dict
@@ -131,7 +133,10 @@ class TestGsm8kInteraction:
             )
 
         assert should_terminate is False
-        assert response == "Your response is incorrect! You need to reflect on your answer and try again."
+        assert (
+            response
+            == "Your response is incorrect! You need to reflect on your answer and try again."
+        )
         assert reward == 0.0
         assert self.interaction._instance_dict[instance_id]["response"] == "#### 24"
 
@@ -195,7 +200,9 @@ class TestGsm8kInteraction:
             score = await self.interaction.calculate_score(instance_id)
 
             assert score == 1.0
-            mock_compute.assert_called_once_with("#### 42", "42", method="flexible", format_score=0.0, score=1.0)
+            mock_compute.assert_called_once_with(
+                "#### 42", "42", method="flexible", format_score=0.0, score=1.0
+            )
 
     @pytest.mark.asyncio
     async def test_calculate_score_with_kwargs(self):
@@ -213,7 +220,9 @@ class TestGsm8kInteraction:
             score = await self.interaction.calculate_score(instance_id, extra_param="test")
 
             assert score == 0.0
-            mock_compute.assert_called_once_with("#### 24", "42", method="flexible", format_score=0.0, score=1.0)
+            mock_compute.assert_called_once_with(
+                "#### 24", "42", method="flexible", format_score=0.0, score=1.0
+            )
 
     @pytest.mark.asyncio
     async def test_finalize_interaction(self):
@@ -331,8 +340,12 @@ class TestGsm8kInteraction:
         messages_2 = [{"role": "assistant", "content": "24"}]
 
         with patch("verl.utils.reward_score.gsm8k.compute_score", side_effect=[1.0, 1.0]):
-            should_terminate_1, _, reward_1, _ = await self.interaction.generate_response(instance_id_1, messages_1)
-            should_terminate_2, _, reward_2, _ = await self.interaction.generate_response(instance_id_2, messages_2)
+            should_terminate_1, _, reward_1, _ = await self.interaction.generate_response(
+                instance_id_1, messages_1
+            )
+            should_terminate_2, _, reward_2, _ = await self.interaction.generate_response(
+                instance_id_2, messages_2
+            )
 
         assert should_terminate_1 is True
         assert should_terminate_2 is True
@@ -374,9 +387,7 @@ class TestGsm8kInteraction:
         # Setup instance
         await self.interaction.start_interaction(instance_id=instance_id, ground_truth=ground_truth)
 
-        messages = [
-            {"role": "assistant"}  # Missing content field
-        ]
+        messages = [{"role": "assistant"}]  # Missing content field
 
         with patch("verl.utils.reward_score.gsm8k.compute_score", return_value=0.0):
             should_terminate, response, reward, metadata = await self.interaction.generate_response(

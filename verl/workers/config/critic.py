@@ -81,7 +81,9 @@ class CriticConfig(BaseConfig):
         """Validate critic configuration parameters."""
         assert self.strategy != MISSING
         if not self.use_dynamic_bsz:
-            self._check_mutually_exclusive(self.ppo_micro_batch_size, self.ppo_micro_batch_size_per_gpu, "critic")
+            self._check_mutually_exclusive(
+                self.ppo_micro_batch_size, self.ppo_micro_batch_size_per_gpu, "critic"
+            )
 
             if self.ppo_micro_batch_size is not None:
                 if self.ppo_mini_batch_size % self.ppo_micro_batch_size != 0:
@@ -123,7 +125,9 @@ class CriticConfig(BaseConfig):
         param_per_gpu = f"{param}_per_gpu"
 
         if mbs is None and mbs_per_gpu is None:
-            raise ValueError(f"[{name}] Please set at least one of '{name}.{param}' or '{name}.{param_per_gpu}'.")
+            raise ValueError(
+                f"[{name}] Please set at least one of '{name}.{param}' or '{name}.{param_per_gpu}'."
+            )
 
         if mbs is not None and mbs_per_gpu is not None:
             raise ValueError(

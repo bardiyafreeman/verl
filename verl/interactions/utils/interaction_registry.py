@@ -71,7 +71,9 @@ def initialize_interactions_from_config(interaction_config_file):
 
         # Check for duplicate names
         if name in interaction_map:
-            raise ValueError(f"Duplicate interaction name '{name}' found. Each interaction must have a unique name.")
+            raise ValueError(
+                f"Duplicate interaction name '{name}' found. Each interaction must have a unique name."
+            )
 
         # Inject the name into the config
         config["name"] = name

@@ -69,7 +69,10 @@ def main():
         {
             "messages": [
                 {"role": "system", "content": "You are a helpful assistant."},
-                {"role": "user", "content": "Write a simple Python function to calculate factorial."},
+                {
+                    "role": "user",
+                    "content": "Write a simple Python function to calculate factorial.",
+                },
                 {
                     "role": "assistant",
                     "content": (

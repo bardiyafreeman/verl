@@ -36,7 +36,13 @@ __all__ = ["DataParallelPRIMERewardModel"]
 
 
 class DataParallelPRIMERewardModel:
-    def __init__(self, config, reward_module: nn.Module, ref_module: nn.Module, reward_optimizer: optim.Optimizer):
+    def __init__(
+        self,
+        config,
+        reward_module: nn.Module,
+        ref_module: nn.Module,
+        reward_optimizer: optim.Optimizer,
+    ):
         self.config = config
         self.reward_module = reward_module
         self.ref_module = ref_module
@@ -69,7 +75,9 @@ class DataParallelPRIMERewardModel:
             ).transpose(0, 1)
 
             # for compute the log_prob
-            input_ids_rmpad_rolled = torch.roll(input_ids_rmpad, shifts=-1, dims=1)  # (1, total_nnz)
+            input_ids_rmpad_rolled = torch.roll(
+                input_ids_rmpad, shifts=-1, dims=1
+            )  # (1, total_nnz)
 
             # pad and slice the inputs if sp > 1
             if self.ulysses_sequence_parallel_size > 1:
@@ -105,7 +113,10 @@ class DataParallelPRIMERewardModel:
                     rm_log_labels, gather_dim=0, unpad_dim=0, padding_size=pad_size
                 )
             rm_log_labels = pad_input(
-                hidden_states=rm_log_labels.unsqueeze(-1), indices=indices, batch=batch_size, seqlen=seqlen
+                hidden_states=rm_log_labels.unsqueeze(-1),
+                indices=indices,
+                batch=batch_size,
+                seqlen=seqlen,
             ).squeeze(-1)[:, -num_actions - 1 : -1]
 
         else:
@@ -126,13 +137,18 @@ class DataParallelPRIMERewardModel:
                 rm_log_prob = torch.nn.functional.log_softmax(
                     rm_output_logits[:, :-1, :], dim=-1
                 )  # (batch_size, seq_length, vocab_size)
-                rm_log_labels = rm_log_prob.gather(dim=-1, index=micro_batch["input_ids"][:, 1:].unsqueeze(-1)).squeeze(
+                rm_log_labels = rm_log_prob.gather(
+                    dim=-1, index=micro_batch["input_ids"][:, 1:].unsqueeze(-1)
+                ).squeeze(
                     -1
                 )  # (batch, seq_length)
 
         if self.ref_module is not None:
             # do not have to pad again
-            with torch.no_grad(), torch.autocast(device_type=get_device_name(), dtype=torch.bfloat16):
+            with (
+                torch.no_grad(),
+                torch.autocast(device_type=get_device_name(), dtype=torch.bfloat16),
+            ):
                 if self.ulysses_sequence_parallel_size > 1 and self.use_remove_padding:
                     ref_output = self.ref_module(
                         input_ids=input_ids_rmpad,
@@ -155,7 +171,10 @@ class DataParallelPRIMERewardModel:
                         ref_log_labels, gather_dim=0, unpad_dim=0, padding_size=pad_size
                     )
                     ref_log_labels = pad_input(
-                        hidden_states=ref_log_labels.unsqueeze(-1), indices=indices, batch=batch_size, seqlen=seqlen
+                        hidden_states=ref_log_labels.unsqueeze(-1),
+                        indices=indices,
+                        batch=batch_size,
+                        seqlen=seqlen,
                     ).squeeze(-1)[:, -num_actions - 1 : -1]
                 else:
                     ref_output = self.ref_module(
@@ -176,13 +195,17 @@ class DataParallelPRIMERewardModel:
                         )  # (batch_size, seq_length, vocab_size)
                         ref_log_labels = ref_log_prob.gather(
                             dim=-1, index=micro_batch["input_ids"][:, 1:].unsqueeze(-1)
-                        ).squeeze(-1)  # (batch, seq_length)
+                        ).squeeze(
+                            -1
+                        )  # (batch, seq_length)
 
         else:
             ref_log_labels = micro_batch["old_log_probs"]
 
         ref_log_labels.to(rm_log_labels.dtype)
-        q = rm_log_labels[:, -num_actions:] - ref_log_labels[:, -num_actions:]  # this is actually diff of q
+        q = (
+            rm_log_labels[:, -num_actions:] - ref_log_labels[:, -num_actions:]
+        )  # this is actually diff of q
 
         # trim unnecessary logprobs here
         for i in range(micro_batch["input_ids"].shape[0]):
@@ -257,7 +280,9 @@ class DataParallelPRIMERewardModel:
         if use_dynamic_bsz:
             # split using dynamic bsz
             max_token_len = data.meta_info["max_token_len"] * self.ulysses_sequence_parallel_size
-            micro_batches, indices = rearrange_micro_batches(batch=batch, max_token_len=max_token_len)
+            micro_batches, indices = rearrange_micro_batches(
+                batch=batch, max_token_len=max_token_len
+            )
         else:
             micro_batches = batch.split(micro_batch_size)
 
@@ -313,11 +338,17 @@ class DataParallelPRIMERewardModel:
             # split batch into micro_batches
             mini_batch = data
             if self.config.use_dynamic_bsz:
-                max_token_len = self.config.ppo_max_token_len_per_gpu * self.ulysses_sequence_parallel_size
-                micro_batches, _ = rearrange_micro_batches(batch=mini_batch, max_token_len=max_token_len)
+                max_token_len = (
+                    self.config.ppo_max_token_len_per_gpu * self.ulysses_sequence_parallel_size
+                )
+                micro_batches, _ = rearrange_micro_batches(
+                    batch=mini_batch, max_token_len=max_token_len
+                )
             else:
                 micro_batches = mini_batch.split(self.config.micro_batch_size_per_gpu)
-                self.gradient_accumulation = self.config.mini_batch_size // self.config.micro_batch_size_per_gpu
+                self.gradient_accumulation = (
+                    self.config.mini_batch_size // self.config.micro_batch_size_per_gpu
+                )
 
             self.reward_optimizer.zero_grad()
 
@@ -337,12 +368,19 @@ class DataParallelPRIMERewardModel:
                 q_lst.append(q.detach())
 
                 if self.config.model.loss_type == "ce":
-                    dpo_loss = compute_ce_dpo_loss_rm(q, acc, response_mask=response_mask, beta=beta)
+                    dpo_loss = compute_ce_dpo_loss_rm(
+                        q, acc, response_mask=response_mask, beta=beta
+                    )
                 elif self.config.model.loss_type == "dpo":
                     # the implementation of dpo is actually detached, which means we have to know the average
                     # value of w/l reward before the update.
                     dpo_loss = compute_detach_dpo_loss_rm(
-                        q, acc, Q_bc=data["Q_bc"], acc_bc=data["acc_bc"], response_mask=response_mask, beta=beta
+                        q,
+                        acc,
+                        Q_bc=data["Q_bc"],
+                        acc_bc=data["acc_bc"],
+                        response_mask=response_mask,
+                        beta=beta,
                     )
                 elif self.config.model.loss_type == "bon_acc":
                     # change the original distribution of each sample to BoN distribution, then update reward model

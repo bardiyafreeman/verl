@@ -49,8 +49,12 @@ class BaseCheckpointManager:
         checkpoint_config: DictConfig | CheckpointConfig = None,
     ):
         self.checkpoint_config = checkpoint_config
-        checkpoint_load_contents = checkpoint_config.get("load_contents", None) if checkpoint_config else None
-        checkpoint_save_contents = checkpoint_config.get("save_contents", None) if checkpoint_config else None
+        checkpoint_load_contents = (
+            checkpoint_config.get("load_contents", None) if checkpoint_config else None
+        )
+        checkpoint_save_contents = (
+            checkpoint_config.get("save_contents", None) if checkpoint_config else None
+        )
         if checkpoint_load_contents is None:
             checkpoint_load_contents = ["model", "optimizer", "extra"]
         if checkpoint_save_contents is None:
@@ -118,17 +122,25 @@ class BaseCheckpointManager:
         """
         return "extra" in self.checkpoint_load_contents
 
-    def load_checkpoint(self, local_path: str, hdfs_path: str = None, del_local_after_load: bool = False):
+    def load_checkpoint(
+        self, local_path: str, hdfs_path: str = None, del_local_after_load: bool = False
+    ):
         raise NotImplementedError
 
     def save_checkpoint(
-        self, local_path: str, hdfs_path: str = None, global_step: int = 0, max_ckpt_to_keep: int = None
+        self,
+        local_path: str,
+        hdfs_path: str = None,
+        global_step: int = 0,
+        max_ckpt_to_keep: int = None,
     ):
         raise NotImplementedError
 
     @staticmethod
     def checkpath(local_path: str, hdfs_path: str):
-        assert local_path is not None or hdfs_path is not None, "local_path and hdfs_path cannot be both None"
+        assert (
+            local_path is not None or hdfs_path is not None
+        ), "local_path and hdfs_path cannot be both None"
         return local_path is not None, local_path if local_path is not None else hdfs_path
 
     def remove_previous_save_local_path(self, path):
@@ -203,7 +215,9 @@ def get_checkpoint_tracker_filename(root_path: str):
     return os.path.join(root_path, "latest_checkpointed_iteration.txt")
 
 
-def should_save_ckpt_esi(max_steps_duration: float, save_ckpt_duration: float = 60, redundant_time: float = 0) -> bool:
+def should_save_ckpt_esi(
+    max_steps_duration: float, save_ckpt_duration: float = 60, redundant_time: float = 0
+) -> bool:
     """
     Determine if checkpoint should be saved based on capacity esi expiration.
 

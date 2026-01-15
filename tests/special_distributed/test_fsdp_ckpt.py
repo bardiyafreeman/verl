@@ -35,7 +35,10 @@ def create_random_input_ids(batch_size, seq_len, vocab_size):
     input_ids = torch.randint(0, vocab_size, (batch_size, seq_len), device="cuda")
 
     attention_mask = create_random_mask(
-        input_ids, max_ratio_of_left_padding=0.1, min_ratio_of_valid_token=0.5, max_ratio_of_valid_token=0.7
+        input_ids,
+        max_ratio_of_left_padding=0.1,
+        min_ratio_of_valid_token=0.5,
+        max_ratio_of_valid_token=0.7,
     )
     position_ids = compute_position_id_with_mask(attention_mask)
 
@@ -132,7 +135,9 @@ def test_fsdp_ckpt(strategy="fsdp"):
     loaded_state_dict = model.state_dict()
     for key in loaded_state_dict:
         assert key in saved_state_dict, f"Key {key} not found in saved state dict"
-        torch.testing.assert_close(loaded_state_dict[key], saved_state_dict[key], atol=0.0, rtol=0.0)
+        torch.testing.assert_close(
+            loaded_state_dict[key], saved_state_dict[key], atol=0.0, rtol=0.0
+        )
 
     # Repeat the second update with same input
     outputs3 = model(input_ids=input_ids2, position_ids=position_ids2)

@@ -49,7 +49,9 @@ class DigitCompletion:
         assert self.max_diff > 0
         self.max_number_length = len(str(max_number))
         # {num1},{num2}:{max_num_in_response},{max_number}
-        self._prompt_length = self.max_number_length * 2 + 4 + self.max_number_length  # no negative is allowed
+        self._prompt_length = (
+            self.max_number_length * 2 + 4 + self.max_number_length
+        )  # no negative is allowed
 
         self.np_rng = np.random.default_rng(seed=seed)
 
@@ -75,7 +77,9 @@ class DigitCompletion:
     def response_length(self):
         # number length + comma length + [EOS]
         # The actual number times 1.5 to allow 'U'
-        return (self.max_num_in_response * self.max_number_length + (self.max_num_in_response - 1) + 1) * 2
+        return (
+            self.max_num_in_response * self.max_number_length + (self.max_num_in_response - 1) + 1
+        ) * 2
 
     def add(self, a, b):
         return (a + b) % self.max_number
@@ -86,7 +90,12 @@ class DigitCompletion:
             for diff in range(0, self.max_diff + 1):
                 second_num = self.add(first_num, diff)
                 for num_to_complete in range(self.max_num_in_response + 1):
-                    prompt = str(first_num) + "," + str(second_num) + f":{self.max_number},{num_to_complete}"
+                    prompt = (
+                        str(first_num)
+                        + ","
+                        + str(second_num)
+                        + f":{self.max_number},{num_to_complete}"
+                    )
                     all_prompts.append(prompt)
         return all_prompts
 

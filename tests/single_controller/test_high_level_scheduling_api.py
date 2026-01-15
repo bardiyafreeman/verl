@@ -17,7 +17,12 @@ import time
 import ray
 
 from verl.single_controller.base.worker import Worker
-from verl.single_controller.ray.base import RayClassWithInitArgs, RayResourcePool, RayWorkerGroup, merge_resource_pool
+from verl.single_controller.ray.base import (
+    RayClassWithInitArgs,
+    RayResourcePool,
+    RayWorkerGroup,
+    merge_resource_pool,
+)
 
 
 @ray.remote
@@ -72,8 +77,12 @@ def test():
     assert ref_resource_pool.world_size == 4
     assert total_resource_pool.world_size == 8
 
-    actor_wg = RayWorkerGroup(total_resource_pool, class_with_args, name_prefix="high_level_api_actor")
-    critic_wg = RayWorkerGroup(total_resource_pool, class_with_args, name_prefix="high_level_api_critic")
+    actor_wg = RayWorkerGroup(
+        total_resource_pool, class_with_args, name_prefix="high_level_api_actor"
+    )
+    critic_wg = RayWorkerGroup(
+        total_resource_pool, class_with_args, name_prefix="high_level_api_critic"
+    )
     rm_wg = RayWorkerGroup(rm_resource_pool, class_with_args, name_prefix="high_level_api_rm")
     ref_wg = RayWorkerGroup(ref_resource_pool, class_with_args, name_prefix="high_level_api_ref")
 

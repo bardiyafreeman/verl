@@ -19,7 +19,11 @@ import pytest
 import torch
 
 import verl.trainer.ppo.core_algos
-from verl.trainer.ppo.core_algos import compute_gae_advantage_return, get_adv_estimator_fn, register_adv_est
+from verl.trainer.ppo.core_algos import (
+    compute_gae_advantage_return,
+    get_adv_estimator_fn,
+    register_adv_est,
+)
 
 
 def mock_test_fn():
@@ -136,7 +140,9 @@ def test_multi_turn_compute_gae_advantage_return():
     gamma = random.uniform(0.0, 1.0)
     lam = random.uniform(0.0, 1.0)
 
-    rewards = torch.tensor([[0.0, 0.0, 0.1, 0.1, 0.1, 0.0, 0.0, 0.1, 1.0, 0.0, 0.0]], dtype=torch.float)
+    rewards = torch.tensor(
+        [[0.0, 0.0, 0.1, 0.1, 0.1, 0.0, 0.0, 0.1, 1.0, 0.0, 0.0]], dtype=torch.float
+    )
 
     values1 = torch.tensor(
         [

@@ -65,7 +65,9 @@ class FSDPSGLangShardingManager(BaseShardingManager):
         self.full_params = full_params
         if full_params and fsdp_version(self.module) == 1:
             FSDP.set_state_dict_type(
-                self.module, state_dict_type=StateDictType.FULL_STATE_DICT, state_dict_config=FullStateDictConfig()
+                self.module,
+                state_dict_type=StateDictType.FULL_STATE_DICT,
+                state_dict_config=FullStateDictConfig(),
             )
         elif fsdp_version(self.module) == 1:
             FSDP.set_state_dict_type(
@@ -82,7 +84,9 @@ class FSDPSGLangShardingManager(BaseShardingManager):
         # get a random rng states
         if self.device_mesh is not None:
             gen_dp_rank = self.device_mesh["dp"].get_local_rank()
-            get_torch_device().manual_seed(gen_dp_rank + 1000)  # make sure all tp ranks have the same random states
+            get_torch_device().manual_seed(
+                gen_dp_rank + 1000
+            )  # make sure all tp ranks have the same random states
             self.gen_random_states = get_torch_device().get_rng_state()
             get_torch_device().set_rng_state(self.torch_random_states)
         else:
@@ -115,12 +119,17 @@ class FSDPSGLangShardingManager(BaseShardingManager):
             await self.inference_engine.flush_cache()
 
     async def release_memory(self):
-        if self.device_mesh["infer_tp"].get_local_rank() == 0 and self.rollout_config.free_cache_engine:
+        if (
+            self.device_mesh["infer_tp"].get_local_rank() == 0
+            and self.rollout_config.free_cache_engine
+        ):
             if self.multi_stage_wake_up:
                 await self.inference_engine.release_memory_occupation(tags=["kv_cache", "weights"])
             else:
                 await self.inference_engine.release_memory_occupation()
-            log_gpu_memory_usage("After release memory occupation in sharding manager", logger=logger)
+            log_gpu_memory_usage(
+                "After release memory occupation in sharding manager", logger=logger
+            )
 
     @GPUMemoryLogger(role="FSDPSGLangShardingManager enter", logger=logger)
     async def wake_up(self):
@@ -133,11 +142,14 @@ class FSDPSGLangShardingManager(BaseShardingManager):
         log_gpu_memory_usage("After state_dict() in sharding manager memory", logger=logger)
         device = get_device_id()  # used when fsdp2 set cpu_offload_policy
         params = {
-            k: v.to(device, non_blocking=True) if fsdp_version(self.module) == 2 else v for k, v in params.items()
+            k: v.to(device, non_blocking=True) if fsdp_version(self.module) == 2 else v
+            for k, v in params.items()
         }
 
         # convert weight keys to match the model config
-        params = convert_weight_keys(params, getattr(self.module, "_fsdp_wrapped_module", self.module))
+        params = convert_weight_keys(
+            params, getattr(self.module, "_fsdp_wrapped_module", self.module)
+        )
 
         if self.offload_param:
             offload_fsdp_model_to_cpu(self.module)
@@ -148,13 +160,20 @@ class FSDPSGLangShardingManager(BaseShardingManager):
         logger.debug("fsdp sglang sharding_manager _set_allocator_settings to False")
         set_expandable_segments(False)
 
-        if self.device_mesh["infer_tp"].get_local_rank() == 0 and self.rollout_config.free_cache_engine:
+        if (
+            self.device_mesh["infer_tp"].get_local_rank() == 0
+            and self.rollout_config.free_cache_engine
+        ):
             if self.multi_stage_wake_up:
                 await self.inference_engine.resume_memory_occupation(tags=["weights"])
-                log_gpu_memory_usage("Before resume SGLang weights in sharding manager", logger=logger)
+                log_gpu_memory_usage(
+                    "Before resume SGLang weights in sharding manager", logger=logger
+                )
             else:
                 await self.inference_engine.resume_memory_occupation()
-                log_gpu_memory_usage("Before resume SGLang weights + kv_cache in sharding manager", logger=logger)
+                log_gpu_memory_usage(
+                    "Before resume SGLang weights + kv_cache in sharding manager", logger=logger
+                )
 
         # Copy, not share memory
         await self.update_weights(params)
@@ -162,7 +181,9 @@ class FSDPSGLangShardingManager(BaseShardingManager):
 
         del params
         get_torch_device().empty_cache()
-        log_gpu_memory_usage("After del state_dict and empty_cache in sharding manager", logger=logger)
+        log_gpu_memory_usage(
+            "After del state_dict and empty_cache in sharding manager", logger=logger
+        )
 
         if (
             self.multi_stage_wake_up

@@ -50,7 +50,9 @@ def preprocess_packed_seqs(
     # to avoid frequent .item() calls in the loop that cause D2H synchronization
     # ----------------------------------------------------------------------------
     seqlens_in_batch_cpu: list[int] = seqlens_in_batch.tolist()  # original valid lengths
-    seqlens_in_batch_padded_cpu: list[int] = seqlens_in_batch_padded.tolist()  # lengths after padding
+    seqlens_in_batch_padded_cpu: list[int] = (
+        seqlens_in_batch_padded.tolist()
+    )  # lengths after padding
     cu_seqlens_padded_cpu: list[int] = cu_seqlens_padded.tolist()  # start positions (after padding)
 
     # Pure Python int calculation to avoid further synchronization
@@ -123,7 +125,9 @@ def postprocess_packed_seqs(
     cu_padded_cpu: list[int] = packed_seq_params.cu_seqlens_q_padded.tolist()
     seq_lens_cpu: list[int] = attention_mask.sum(dim=1, dtype=torch.int32).cpu().tolist()
 
-    shape = [batch_size, seq_len] + list(output.shape[2:])  # 1,packed, dim -> batch_size, seq_len, dim
+    shape = [batch_size, seq_len] + list(
+        output.shape[2:]
+    )  # 1,packed, dim -> batch_size, seq_len, dim
     output_new = torch.zeros(shape, dtype=output.dtype, device=output.device)
 
     cp_size = mpu.get_context_parallel_world_size()
@@ -132,7 +136,9 @@ def postprocess_packed_seqs(
         # output shape: [1, packed_len, hidden_dim]
         # need to gather across cp group and concatenate in sequence dimension
         output_list = [torch.empty_like(output) for _ in range(cp_size)]
-        torch.distributed.all_gather(output_list, output.detach(), group=mpu.get_context_parallel_group())
+        torch.distributed.all_gather(
+            output_list, output.detach(), group=mpu.get_context_parallel_group()
+        )
         output_list[mpu.get_context_parallel_rank()] = output
     else:
         output_list = [output]
@@ -191,7 +197,9 @@ def remove_left_padding(
     new_attention_mask = torch.zeros(
         dtype=attention_mask.dtype, device=attention_mask.device, size=(batch_size, seq_len)
     )
-    new_position_ids = torch.zeros(dtype=position_ids.dtype, device=position_ids.device, size=(batch_size, seq_len))
+    new_position_ids = torch.zeros(
+        dtype=position_ids.dtype, device=position_ids.device, size=(batch_size, seq_len)
+    )
     for i in range(batch_size):
         if pre_process:
             new_input_ids[i, : seq_lens[i]] = input_ids[i, attention_mask[i]]
@@ -252,9 +260,19 @@ def postprocess_packed_seqs_for_dict_output(
     output.log_probs = output.log_probs.view(1, -1)
     output.log_probs = output.log_probs.masked_fill(~labels_mask, 0.0)
     ret["entropy"] = postprocess_packed_seqs(
-        output.entropy, packed_seq_params, attention_mask, batch_size, seq_len, post_process=post_process
+        output.entropy,
+        packed_seq_params,
+        attention_mask,
+        batch_size,
+        seq_len,
+        post_process=post_process,
     )
     ret["log_probs"] = postprocess_packed_seqs(
-        output.log_probs, packed_seq_params, attention_mask, batch_size, seq_len, post_process=post_process
+        output.log_probs,
+        packed_seq_params,
+        attention_mask,
+        batch_size,
+        seq_len,
+        post_process=post_process,
     )
     return ret

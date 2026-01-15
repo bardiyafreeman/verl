@@ -110,7 +110,9 @@ class TestDataParallelPPOActor(unittest.TestCase):
 
         input_ids = torch.randint(0, vocab_size, (batch_size, total_length)).to(self.device)
         attention_mask = torch.ones(batch_size, total_length).to(self.device)
-        position_ids = torch.arange(total_length).unsqueeze(0).expand(batch_size, -1).to(self.device)
+        position_ids = (
+            torch.arange(total_length).unsqueeze(0).expand(batch_size, -1).to(self.device)
+        )
         responses = input_ids[:, -response_length:]  # Last part is the response
 
         tensor_dict = TensorDict(
@@ -137,10 +139,14 @@ class TestDataParallelPPOActor(unittest.TestCase):
 
         input_ids = torch.randint(0, vocab_size, (batch_size, total_length)).to(self.device)
         attention_mask = torch.ones(batch_size, total_length).to(self.device)
-        position_ids = torch.arange(total_length).unsqueeze(0).expand(batch_size, -1).to(self.device)
+        position_ids = (
+            torch.arange(total_length).unsqueeze(0).expand(batch_size, -1).to(self.device)
+        )
         responses = input_ids[:, -response_length:]
         response_mask = torch.ones(batch_size, response_length).to(self.device)
-        old_log_probs = torch.randn(batch_size, response_length).to(self.device) * 0.1  # Small values
+        old_log_probs = (
+            torch.randn(batch_size, response_length).to(self.device) * 0.1
+        )  # Small values
         advantages = torch.randn(batch_size, response_length).to(self.device) * 0.5
 
         tensor_dict = TensorDict(
@@ -242,11 +248,15 @@ class TestDataParallelPPOActor(unittest.TestCase):
         )
 
         with torch.device(self.device):
-            qwen_model = AutoModelForCausalLM.from_config(config=qwen_config, torch_dtype=torch.float32).to(self.device)
+            qwen_model = AutoModelForCausalLM.from_config(
+                config=qwen_config, torch_dtype=torch.float32
+            ).to(self.device)
 
         qwen_optimizer = torch.optim.Adam(qwen_model.parameters(), lr=1e-4)
 
-        qwen_actor = DataParallelPPOActor(config=self.config, actor_module=qwen_model, actor_optimizer=qwen_optimizer)
+        qwen_actor = DataParallelPPOActor(
+            config=self.config, actor_module=qwen_model, actor_optimizer=qwen_optimizer
+        )
 
         data = self._create_test_data_for_compute_log_prob()
         log_probs, entropies = qwen_actor.compute_log_prob(data, calculate_entropy=True)

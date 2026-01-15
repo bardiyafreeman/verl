@@ -45,13 +45,21 @@ class ToolAgentLoop(AgentLoopBase):
         cls.max_user_turns = config.actor_rollout_ref.rollout.multi_turn.max_user_turns
         cls.max_assistant_turns = config.actor_rollout_ref.rollout.multi_turn.max_assistant_turns
         cls.max_parallel_calls = config.actor_rollout_ref.rollout.multi_turn.max_parallel_calls
-        cls.max_tool_response_length = config.actor_rollout_ref.rollout.multi_turn.max_tool_response_length
-        cls.tool_response_truncate_side = config.actor_rollout_ref.rollout.multi_turn.tool_response_truncate_side
+        cls.max_tool_response_length = (
+            config.actor_rollout_ref.rollout.multi_turn.max_tool_response_length
+        )
+        cls.tool_response_truncate_side = (
+            config.actor_rollout_ref.rollout.multi_turn.tool_response_truncate_side
+        )
         tool_config_path = config.actor_rollout_ref.rollout.multi_turn.tool_config_path
         tool_list = initialize_tools_from_config(tool_config_path) if tool_config_path else []
         cls.tools = {tool.name: tool for tool in tool_list}
-        cls.tool_schemas = [tool.tool_schema.model_dump(exclude_unset=True, exclude_none=True) for tool in tool_list]
-        cls.tool_parser = ToolParser.get_tool_parser(config.actor_rollout_ref.rollout.multi_turn.format, cls.tokenizer)
+        cls.tool_schemas = [
+            tool.tool_schema.model_dump(exclude_unset=True, exclude_none=True) for tool in tool_list
+        ]
+        cls.tool_parser = ToolParser.get_tool_parser(
+            config.actor_rollout_ref.rollout.multi_turn.format, cls.tokenizer
+        )
         print(f"Initialized tools: {cls.tools}")
 
         cls.apply_chat_template_kwargs = config.data.get("apply_chat_template_kwargs", {})
@@ -98,7 +106,10 @@ class ToolAgentLoop(AgentLoopBase):
         while True:
             with simple_timer("generate_sequences", metrics):
                 response_ids = await self.server_manager.generate(
-                    request_id=request_id, prompt_ids=prompt_ids, sampling_params=sampling_params, image_data=image_data
+                    request_id=request_id,
+                    prompt_ids=prompt_ids,
+                    sampling_params=sampling_params,
+                    image_data=image_data,
                 )
             prompt_ids += response_ids
             response_mask += [1] * len(response_ids)
@@ -169,7 +180,9 @@ class ToolAgentLoop(AgentLoopBase):
                 # Handle video data
                 if tool_response.video:
                     # Currently not supported, raise informative error
-                    logger.warning("Multimedia type 'video' is not currently supported. Only 'image' is supported.")
+                    logger.warning(
+                        "Multimedia type 'video' is not currently supported. Only 'image' is supported."
+                    )
                     raise NotImplementedError(
                         "Multimedia type 'video' is not currently supported. Only 'image' is supported."
                     )
@@ -179,18 +192,26 @@ class ToolAgentLoop(AgentLoopBase):
                 raw_tool_response = await self.loop.run_in_executor(
                     None,
                     lambda messages=tool_messages: self.processor.apply_chat_template(
-                        messages, add_generation_prompt=True, tokenize=False, **self.apply_chat_template_kwargs
+                        messages,
+                        add_generation_prompt=True,
+                        tokenize=False,
+                        **self.apply_chat_template_kwargs,
                     ),
                 )
                 # Use only the new images from this turn for processing tool responses
                 current_images = new_images_this_turn if new_images_this_turn else None
-                model_inputs = self.processor(text=[raw_tool_response], images=current_images, return_tensors="pt")
+                model_inputs = self.processor(
+                    text=[raw_tool_response], images=current_images, return_tensors="pt"
+                )
                 tool_response_ids = model_inputs.pop("input_ids").squeeze(0).tolist()
             else:
                 tool_response_ids = await self.loop.run_in_executor(
                     None,
                     lambda messages=tool_messages: self.tokenizer.apply_chat_template(
-                        messages, add_generation_prompt=True, tokenize=True, **self.apply_chat_template_kwargs
+                        messages,
+                        add_generation_prompt=True,
+                        tokenize=True,
+                        **self.apply_chat_template_kwargs,
                     ),
                 )
             tool_response_ids = tool_response_ids[len(self.system_prompt) :]
@@ -219,7 +240,9 @@ class ToolAgentLoop(AgentLoopBase):
         )
         return output
 
-    async def _call_tool(self, tool_call: FunctionCall, tools_kwargs: dict[str, Any]) -> ToolResponse:
+    async def _call_tool(
+        self, tool_call: FunctionCall, tools_kwargs: dict[str, Any]
+    ) -> ToolResponse:
         """Call tool and return tool response."""
         tool, instance_id = None, None
         try:
@@ -242,12 +265,18 @@ class ToolAgentLoop(AgentLoopBase):
         tool_response_text = tool_execution_response.text
         if tool_response_text and len(tool_response_text) > self.max_tool_response_length:
             if self.tool_response_truncate_side == "left":
-                tool_response_text = tool_response_text[: self.max_tool_response_length] + "...(truncated)"
+                tool_response_text = (
+                    tool_response_text[: self.max_tool_response_length] + "...(truncated)"
+                )
             elif self.tool_response_truncate_side == "right":
-                tool_response_text = "(truncated)..." + tool_response_text[-self.max_tool_response_length :]
+                tool_response_text = (
+                    "(truncated)..." + tool_response_text[-self.max_tool_response_length :]
+                )
             else:
                 length = self.max_tool_response_length // 2
-                tool_response_text = tool_response_text[:length] + "...(truncated)..." + tool_response_text[-length:]
+                tool_response_text = (
+                    tool_response_text[:length] + "...(truncated)..." + tool_response_text[-length:]
+                )
 
         # Create ToolResponse from tool execution result
         tool_response_kwargs = {"text": tool_response_text}

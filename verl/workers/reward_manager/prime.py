@@ -27,11 +27,15 @@ from verl.workers.reward_manager import register
 from verl.workers.reward_manager.abstract import AbstractRewardManager
 
 
-async def single_compute_score(evaluation_func, completion, reference, task, task_extra_info, executor, timeout=300.0):
+async def single_compute_score(
+    evaluation_func, completion, reference, task, task_extra_info, executor, timeout=300.0
+):
     loop = asyncio.get_running_loop()
     try:
         # Ensure process_completion is called properly
-        future = loop.run_in_executor(executor, partial(evaluation_func, task, completion, reference, task_extra_info))
+        future = loop.run_in_executor(
+            executor, partial(evaluation_func, task, completion, reference, task_extra_info)
+        )
         return await asyncio.wait_for(future, timeout=timeout)
     except asyncio.TimeoutError:
         print(f"[Timeout] Task timeout: {completion}")
@@ -76,7 +80,9 @@ async def parallel_compute_score_async(
             print(f"[Shutdown] {terminated_count} subprocess(es) terminated.")
 
     # Process results
-    for result, completion, reference, task in zip(results, completions, references, tasks, strict=True):
+    for result, completion, reference, task in zip(
+        results, completions, references, tasks, strict=True
+    ):
         if isinstance(result, Exception) or result is None:
             # Handle failed or timed-out tasks
             scores.append(0.0)
@@ -87,12 +93,16 @@ async def parallel_compute_score_async(
     return scores
 
 
-def run_reward_scoring(evaluation_func, completions, references, tasks, extra_info=None, num_processes=64):
+def run_reward_scoring(
+    evaluation_func, completions, references, tasks, extra_info=None, num_processes=64
+):
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     try:
         return loop.run_until_complete(
-            parallel_compute_score_async(evaluation_func, completions, references, tasks, extra_info, num_processes)
+            parallel_compute_score_async(
+                evaluation_func, completions, references, tasks, extra_info, num_processes
+            )
         )
     finally:
         loop.close()
@@ -112,7 +122,9 @@ class PrimeRewardManager(AbstractRewardManager):
         reward_fn_key: str = "data_source",
     ) -> None:
         self.tokenizer = tokenizer
-        self.num_examine = num_examine  # the number of batches of decoded responses to print to the console
+        self.num_examine = (
+            num_examine  # the number of batches of decoded responses to print to the console
+        )
         self.compute_score = compute_score or default_compute_score
         self.reward_fn_key = reward_fn_key
 
@@ -125,7 +137,9 @@ class PrimeRewardManager(AbstractRewardManager):
 
         response_ids = data.batch["responses"]
         sequences_str = self.tokenizer.batch_decode(response_ids, skip_special_tokens=True)
-        ground_truth = [data_item.non_tensor_batch["reward_model"]["ground_truth"] for data_item in data]
+        ground_truth = [
+            data_item.non_tensor_batch["reward_model"]["ground_truth"] for data_item in data
+        ]
         data_sources = data.non_tensor_batch[self.reward_fn_key]
         extra_info = data.non_tensor_batch.get("extra_info", None)
 

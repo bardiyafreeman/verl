@@ -46,7 +46,9 @@ if openai_api_base:
         else:
             logger.warning("No models found at the specified API base for reward scoring.")
     except (requests.exceptions.RequestException, KeyError, IndexError) as e:
-        logger.warning(f"Failed to get model from {openai_api_base}: {e}. Reward scoring will be disabled.")
+        logger.warning(
+            f"Failed to get model from {openai_api_base}: {e}. Reward scoring will be disabled."
+        )
 
 
 class CustomRLHFDataset(RLHFDataset):
@@ -74,12 +76,16 @@ class CustomRLHFDataset(RLHFDataset):
         model_inputs = {}
 
         if self.processor is not None:
-            raw_prompt = self.processor.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+            raw_prompt = self.processor.apply_chat_template(
+                messages, add_generation_prompt=True, tokenize=False
+            )
             multi_modal_data = {}
 
             images = None
             if self.image_key in row_dict and row_dict.get(self.image_key, None) is not None:
-                images = [Image.open(io.BytesIO(image["bytes"])) for image in row_dict.pop(self.image_key)]
+                images = [
+                    Image.open(io.BytesIO(image["bytes"])) for image in row_dict.pop(self.image_key)
+                ]
 
                 # due to the image key is "image" instead of "images" in vllm, we need to use "image" here
                 # link: https://github.com/vllm-project/vllm/blob/3c545c0c3b98ee642373a308197d750d0e449403/vllm/multimodal/parse.py#L205  # noqa: E501
@@ -105,7 +111,9 @@ class CustomRLHFDataset(RLHFDataset):
                 row_dict["multi_modal_inputs"].pop("second_per_grid_ts", None)
 
         else:
-            raw_prompt = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+            raw_prompt = self.tokenizer.apply_chat_template(
+                messages, add_generation_prompt=True, tokenize=False
+            )
             model_inputs = self.tokenizer(raw_prompt, return_tensors="pt", add_special_tokens=False)
             input_ids = model_inputs.pop("input_ids")
             attention_mask = model_inputs.pop("attention_mask")
@@ -119,7 +127,10 @@ class CustomRLHFDataset(RLHFDataset):
             truncation=self.truncation,
         )
 
-        if self.processor is not None and "Qwen2VLImageProcessor" in self.processor.image_processor.__class__.__name__:
+        if (
+            self.processor is not None
+            and "Qwen2VLImageProcessor" in self.processor.image_processor.__class__.__name__
+        ):
             from verl.models.transformers.qwen2_vl import get_rope_index
 
             position_ids = [
@@ -151,7 +162,9 @@ class CustomRLHFDataset(RLHFDataset):
                 right_half = self.max_prompt_length - left_half
                 raw_prompt_ids = raw_prompt_ids[:left_half] + raw_prompt_ids[-right_half:]
             elif self.truncation == "error":
-                raise RuntimeError(f"Prompt length {len(raw_prompt_ids)} is longer than {self.max_prompt_length}.")
+                raise RuntimeError(
+                    f"Prompt length {len(raw_prompt_ids)} is longer than {self.max_prompt_length}."
+                )
 
         row_dict["raw_prompt_ids"] = raw_prompt_ids
         # encode prompts without chat template
@@ -205,7 +218,9 @@ def compute_score(data_source: str, solution_str: str, ground_truth: str, extra_
 
     # Strategy 1: Try to extract from <answer> tags first
     predict_no_think = (
-        solution_str.split("</think>")[-1].strip() if "</think>" in solution_str else solution_str.strip()
+        solution_str.split("</think>")[-1].strip()
+        if "</think>" in solution_str
+        else solution_str.strip()
     )
 
     # Check <answer> tag format
@@ -235,7 +250,9 @@ def compute_score(data_source: str, solution_str: str, ground_truth: str, extra_
                 # Remove any remaining tool-related tags and extract meaningful content
                 remaining_content = predict_no_think
                 # Remove tool calls and responses
-                remaining_content = re.sub(r"<tool_call>.*?</tool_call>", "", remaining_content, flags=re.DOTALL)
+                remaining_content = re.sub(
+                    r"<tool_call>.*?</tool_call>", "", remaining_content, flags=re.DOTALL
+                )
                 remaining_content = re.sub(
                     r"<tool_response>.*?</tool_response>", "", remaining_content, flags=re.DOTALL
                 )
@@ -360,7 +377,9 @@ def compute_score(data_source: str, solution_str: str, ground_truth: str, extra_
 
 if __name__ == "__main__":
     # Test case 1: Original test case
-    predict_str = "The answer is 2 + 2 = 4 </think> <answer> right </answer> <answer> left </answer>"
+    predict_str = (
+        "The answer is 2 + 2 = 4 </think> <answer> right </answer> <answer> left </answer>"
+    )
     ground_truth = "left"
     extra_info = {
         "answer": "The woman is to the left of the man who is holding the camera.",
@@ -388,7 +407,9 @@ Zoomed in on the image to the region [226, 399, 265, 464] with label white van.
 assistant
 The white van is visible in the lower section of the image, near the diagonal road."""
 
-    problematic_ground_truth = "Yes, the white van is indeed situated in the bottom part of the picture."
+    problematic_ground_truth = (
+        "Yes, the white van is indeed situated in the bottom part of the picture."
+    )
     problematic_extra_info = {
         "question": "Is the white van in the bottom part of the picture?",
     }
@@ -398,7 +419,9 @@ The white van is visible in the lower section of the image, near the diagonal ro
     print(f"Ground truth: {problematic_ground_truth}")
 
     time_start = time.time()
-    score2 = compute_score("common_reasoning", problematic_solution, problematic_ground_truth, problematic_extra_info)
+    score2 = compute_score(
+        "common_reasoning", problematic_solution, problematic_ground_truth, problematic_extra_info
+    )
     print(f"Score: {score2}")
     time_end = time.time()
     print(f"Time: {time_end - time_start}")
@@ -418,7 +441,10 @@ Zoomed in on the image to the region [226, 399, 265, 464] with label white van.
     print("\n=== Test Case 3: Well-formatted case ===")
     time_start = time.time()
     score3 = compute_score(
-        "common_reasoning", well_formatted_solution, problematic_ground_truth, problematic_extra_info
+        "common_reasoning",
+        well_formatted_solution,
+        problematic_ground_truth,
+        problematic_extra_info,
     )
     print(f"Score: {score3}")
     time_end = time.time()

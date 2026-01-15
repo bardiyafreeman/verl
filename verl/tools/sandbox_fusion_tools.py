@@ -63,7 +63,9 @@ class TokenBucketWorker:
 
 class ExecutionWorker:
     def __init__(self, enable_global_rate_limit=True, rate_limit=10):
-        self.rate_limit_worker = self._init_rate_limit(rate_limit) if enable_global_rate_limit else None
+        self.rate_limit_worker = (
+            self._init_rate_limit(rate_limit) if enable_global_rate_limit else None
+        )
 
     def _init_rate_limit(self, rate_limit):
         # TODO validation for rate_limit
@@ -85,7 +87,10 @@ class ExecutionWorker:
 
 
 def init_execution_pool(
-    num_workers: int, enable_global_rate_limit=True, rate_limit=10, mode: PoolMode = PoolMode.ThreadMode
+    num_workers: int,
+    enable_global_rate_limit=True,
+    rate_limit=10,
+    mode: PoolMode = PoolMode.ThreadMode,
 ):
     if mode == PoolMode.ThreadMode:
         return (
@@ -165,14 +170,18 @@ class SandboxFusionTool(BaseTool):
         return instance_id, ToolResponse()
 
     @rollout_trace_op
-    async def execute(self, instance_id: str, parameters: dict[str, Any], **kwargs) -> tuple[ToolResponse, float, dict]:
+    async def execute(
+        self, instance_id: str, parameters: dict[str, Any], **kwargs
+    ) -> tuple[ToolResponse, float, dict]:
         code = parameters.get("code", "")
         timeout = parameters.get("timeout", self.default_timeout)
         language = parameters.get("language", self.default_language)
         if not isinstance(code, str):
             code = str(code)
 
-        result = await self.execution_pool.execute.remote(self.execute_code, instance_id, code, timeout, language)
+        result = await self.execution_pool.execute.remote(
+            self.execute_code, instance_id, code, timeout, language
+        )
         # sandbox has no score or metrics, use Nones
         return ToolResponse(text=result), None, None
 

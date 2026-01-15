@@ -85,14 +85,19 @@ class TestNsightSystemsProfiler(unittest.TestCase):
     def setUp(self):
         self.config = ProfilerConfig(enable=True, all_ranks=True)
         self.rank = 0
-        self.profiler = NsightSystemsProfiler(self.rank, self.config, tool_config=NsightToolConfig(discrete=False))
+        self.profiler = NsightSystemsProfiler(
+            self.rank, self.config, tool_config=NsightToolConfig(discrete=False)
+        )
 
     def test_initialization(self):
         self.assertEqual(self.profiler.this_rank, True)
         self.assertEqual(self.profiler.this_step, False)
 
     def test_start_stop_profiling(self):
-        with patch("torch.cuda.profiler.start") as mock_start, patch("torch.cuda.profiler.stop") as mock_stop:
+        with (
+            patch("torch.cuda.profiler.start") as mock_start,
+            patch("torch.cuda.profiler.stop") as mock_stop,
+        ):
             # Test start
             self.profiler.start()
             self.assertTrue(self.profiler.this_step)

@@ -53,7 +53,9 @@ class TestShouldSaveCkptEsi(TestCase):
         """Test AWS expiration timestamp with sufficient remaining time"""
         now = datetime.now()
         expiration = now + timedelta(minutes=100)  # Exceeds 90-minute threshold
-        os.environ["SAGEMAKER_CURRENT_CAPACITY_BLOCK_EXPIRATION_TIMESTAMP"] = str(int(expiration.timestamp()))
+        os.environ["SAGEMAKER_CURRENT_CAPACITY_BLOCK_EXPIRATION_TIMESTAMP"] = str(
+            int(expiration.timestamp())
+        )
         self.assertFalse(should_save_ckpt_esi(30 * 60))
 
     def test_redundant_time(self):

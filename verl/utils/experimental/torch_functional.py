@@ -90,7 +90,9 @@ class FusedLinearForPPOFunction(torch.autograd.Function):
 
         orig_batch_size = -1
         if orig_ndim == 3:
-            assert input_ids.ndim == 2, f"input_ids shape doesn't match, {hidden_states.shape} {input_ids.shape}"
+            assert (
+                input_ids.ndim == 2
+            ), f"input_ids shape doesn't match, {hidden_states.shape} {input_ids.shape}"
             orig_batch_size = hidden_states.shape[0]
             hidden_states = hidden_states.flatten(0, 1)
             input_ids = input_ids.flatten(0, 1)
@@ -129,7 +131,9 @@ class FusedLinearForPPOFunction(torch.autograd.Function):
         return log_probs, entropy
 
     @staticmethod
-    def backward(ctx, dlog_probs: Optional[torch.FloatTensor], dentropy: Optional[torch.FloatTensor]):
+    def backward(
+        ctx, dlog_probs: Optional[torch.FloatTensor], dentropy: Optional[torch.FloatTensor]
+    ):
         assert dlog_probs is not None or dentropy is not None
 
         hidden_states, vocab_weights, input_ids = ctx.saved_tensors

@@ -59,7 +59,9 @@ class HFRollout(BaseRollout):
         temperature = prompts.meta_info.get("temperature", self.config.temperature)
         response_length = prompts.meta_info.get("response_length", self.config.response_length)
         top_p = prompts.meta_info.get("top_p", self.config.get("top_p", 1.0))
-        top_k = max(0, prompts.meta_info.get("top_k", self.config.get("top_k", 0)))  # to be compatible with vllm
+        top_k = max(
+            0, prompts.meta_info.get("top_k", self.config.get("top_k", 0))
+        )  # to be compatible with vllm
 
         if not do_sample:
             # do_sample==False -> greedy decoding
@@ -133,7 +135,9 @@ class HFRollout(BaseRollout):
         delta_length = sequence_length - seq.shape[1]
 
         if delta_length > 0:
-            delta_tokens = torch.ones(size=(generated_batch_size, delta_length), device=seq.device, dtype=seq.dtype)
+            delta_tokens = torch.ones(
+                size=(generated_batch_size, delta_length), device=seq.device, dtype=seq.dtype
+            )
             delta_tokens = pad_token_id * delta_tokens
             seq = torch.cat((seq, delta_tokens), dim=1)
         assert seq.shape[1] == sequence_length

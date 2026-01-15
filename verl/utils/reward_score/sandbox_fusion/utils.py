@@ -139,8 +139,12 @@ def call_sandbox_api(
                     # Calculate increasing delay (e.g., 1s, 2s, 4s, ...) or (1s, 2s, 3s, ...)
                     # Simple linear increase: delay = INITIAL_RETRY_DELAY * (attempt + 1)
                     # Exponential backoff: delay = INITIAL_RETRY_DELAY * (2 ** attempt)
-                    delay = INITIAL_RETRY_DELAY * (attempt + 1)  # Using linear increase for simplicity
-                    logger.info(f"{log_prefix}Retrying after {delay} seconds...")  # <-- Use internal log_prefix
+                    delay = INITIAL_RETRY_DELAY * (
+                        attempt + 1
+                    )  # Using linear increase for simplicity
+                    logger.info(
+                        f"{log_prefix}Retrying after {delay} seconds..."
+                    )  # <-- Use internal log_prefix
                     time.sleep(delay)
                 continue  # Go to the next retry attempt
 
@@ -158,17 +162,25 @@ def call_sandbox_api(
             break  # Exit retry loop on non-504 request errors
         except json.JSONDecodeError as e:
             raw_response_text = response.text if "response" in locals() else "N/A"
-            last_error = f"{log_prefix}API Response JSON Decode Error: {e}"  # <-- Use internal log_prefix
+            last_error = (
+                f"{log_prefix}API Response JSON Decode Error: {e}"  # <-- Use internal log_prefix
+            )
             break  # Exit retry loop on JSON decode errors
         except Exception as e:
             last_error = f"{log_prefix}Unexpected Error: {e}"  # <-- Use internal log_prefix
             break  # Exit retry loop on other unexpected errors
 
     # If loop finishes without returning success, return the last recorded error
-    logger.error(f"{log_prefix}Sandbox API call failed. Last error: {last_error}")  # <-- Use internal log_prefix
+    logger.error(
+        f"{log_prefix}Sandbox API call failed. Last error: {last_error}"
+    )  # <-- Use internal log_prefix
     # Return the error message without the prefix, as the caller doesn't need the internal ID
     # Ensure API call failure returns error message, leading to -1 in check_correctness
-    return None, last_error.replace(log_prefix, "API Call Failed: ") if last_error else "API Call Failed after retries"
+    return None, (
+        last_error.replace(log_prefix, "API Call Failed: ")
+        if last_error
+        else "API Call Failed after retries"
+    )
 
 
 def _process_single_case(
@@ -385,7 +397,10 @@ if __name__ == '__main__':
             # Compile failed or timed out
             is_compile_error = compile_result and (
                 metadata["compile_status"] in ["Error", "TimeLimitExceeded"]
-                or (metadata["compile_status"] == "Finished" and compile_result.get("return_code") != 0)
+                or (
+                    metadata["compile_status"] == "Finished"
+                    and compile_result.get("return_code") != 0
+                )
             )
             if is_compile_error:
                 # Differentiate between compile_error and compile_timeout based on specific status
@@ -411,12 +426,16 @@ if __name__ == '__main__':
                         result_status = -2
                 else:
                     # Other Failed status with run_result, classify as unknown failure
-                    logger.warning(f"Unknown run_status '{metadata['run_status']}' or state within Failed API status.")
+                    logger.warning(
+                        f"Unknown run_status '{metadata['run_status']}' or state within Failed API status."
+                    )
                     metadata["status"] = "unknown_failure"
                     result_status = -1  # Default to -1
             else:
                 # Status is Failed but neither a clear compile error nor run_result exists
-                logger.warning("API status Failed but cannot determine specific error type (compile/run).")
+                logger.warning(
+                    "API status Failed but cannot determine specific error type (compile/run)."
+                )
                 metadata["status"] = "unknown_failure_state"
                 result_status = -1  # Default to -1
         elif api_status == "Success":
@@ -424,7 +443,9 @@ if __name__ == '__main__':
             if run_result and metadata["run_status"] == "Finished":
                 actual_output = metadata["stdout"] if metadata["stdout"] is not None else ""
                 # Note: Output might contain trailing newlines, need normalization
-                if expected_output is None or str(actual_output).rstrip("\n") == str(expected_output).rstrip("\n"):
+                if expected_output is None or str(actual_output).rstrip("\n") == str(
+                    expected_output
+                ).rstrip("\n"):
                     result_status = True
                     metadata["status"] = "success"
                 else:
@@ -484,7 +505,9 @@ def check_correctness(
     expected_outputs = in_outs["outputs"]
     fn_name = in_outs.get("fn_name")
     num_cases = len(inputs)
-    assert_cases = in_outs.get("assert_case", [""] * num_cases)  # Default to empty strings if not provided
+    assert_cases = in_outs.get(
+        "assert_case", [""] * num_cases
+    )  # Default to empty strings if not provided
     results = [None] * num_cases  # Initialize with placeholders
     metadata_list = [None] * num_cases  # Initialize with placeholders
 
@@ -493,16 +516,22 @@ def check_correctness(
         return [], []
 
     if len(inputs) != len(expected_outputs):
-        logger.warning(f"Mismatch between number of inputs ({len(inputs)}) and outputs ({len(expected_outputs)}).")
+        logger.warning(
+            f"Mismatch between number of inputs ({len(inputs)}) and outputs ({len(expected_outputs)})."
+        )
         # Return error based on the number of inputs provided
-        return [-1] * num_cases, [{"error": "Input/output count mismatch", "case_index": i} for i in range(num_cases)]
+        return [-1] * num_cases, [
+            {"error": "Input/output count mismatch", "case_index": i} for i in range(num_cases)
+        ]
 
     # If assert_cases is provided, it overrides inputs and outputs
     if len(assert_cases) != num_cases:
         logger.warning(
             f"Mismatch between number of assert cases ({len(assert_cases)}) and inputs/outputs ({num_cases})."
         )
-        return [-1] * num_cases, [{"error": "Input/output count mismatch", "case_index": i} for i in range(num_cases)]
+        return [-1] * num_cases, [
+            {"error": "Input/output count mismatch", "case_index": i} for i in range(num_cases)
+        ]
 
     first_compile_error_index = -1
 
@@ -548,7 +577,9 @@ def check_correctness(
                 metadata_list[index] = {
                     "case_index": index,
                     "input": str(inputs[index]),
-                    "expected_output": str(expected_outputs[index]) if expected_outputs[index] else None,
+                    "expected_output": (
+                        str(expected_outputs[index]) if expected_outputs[index] else None
+                    ),
                     "api_request_error": f"Internal execution error: {exc}",
                     "status": "internal_error",
                 }
@@ -567,7 +598,9 @@ def check_correctness(
                     metadata_list[i] = {
                         "case_index": i,
                         "input": str(inputs[i]),
-                        "expected_output": str(expected_outputs[i]) if expected_outputs[i] else None,
+                        "expected_output": (
+                            str(expected_outputs[i]) if expected_outputs[i] else None
+                        ),
                         "api_request_error": None,
                         "status": "compile_error_skipped",  # Indicate skipped due to prior compile error
                     }

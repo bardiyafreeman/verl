@@ -47,7 +47,9 @@ class TorchProfilerToolConfig(BaseConfig):
     def __post_init__(self) -> None:
         """config validation logics go here"""
         warnings.warn("Torch profiler tool config is not fully supported now.", stacklevel=1)
-        assert isinstance(self.step_start, int), f"Profiler step_start must be of type int, got {type(self.step_start)}"
+        assert isinstance(
+            self.step_start, int
+        ), f"Profiler step_start must be of type int, got {type(self.step_start)}"
 
 
 @dataclass
@@ -65,16 +67,30 @@ class NPUToolConfig(NsightToolConfig):
 
     def __post_init__(self) -> None:
         """config validation logics go here"""
-        assert isinstance(self.contents, list), f"Profiler contents must be of type list, got {type(self.contents)}"
-        assert isinstance(self.level, str), f"Profiler level must be of type str, got {type(self.level)}"
-        assert isinstance(self.analysis, bool), f"Profiler analysis must be of type bool, got {type(self.analysis)}"
+        assert isinstance(
+            self.contents, list
+        ), f"Profiler contents must be of type list, got {type(self.contents)}"
+        assert isinstance(
+            self.level, str
+        ), f"Profiler level must be of type str, got {type(self.level)}"
+        assert isinstance(
+            self.analysis, bool
+        ), f"Profiler analysis must be of type bool, got {type(self.analysis)}"
         for content in self.contents:
-            assert content in ["npu", "cpu", "memory", "shapes", "module", "stack"], (
-                f"Profiler contents only supports npu, cpu, memory, shapes, module, stack, but gets {content}"
-            )
-        assert self.level in ["level_none", "level0", "level1", "level2"], (
-            f"Profiler level only supports level0, 1, 2, and level_none, but gets {self.level}"
-        )
+            assert content in [
+                "npu",
+                "cpu",
+                "memory",
+                "shapes",
+                "module",
+                "stack",
+            ], f"Profiler contents only supports npu, cpu, memory, shapes, module, stack, but gets {content}"
+        assert self.level in [
+            "level_none",
+            "level0",
+            "level1",
+            "level2",
+        ], f"Profiler level only supports level0, 1, 2, and level_none, but gets {self.level}"
 
 
 @dataclass
@@ -98,7 +114,9 @@ class ProfilerConfig(BaseConfig):
     tool_config: Any = MISSING  # Just a placeholder, will use configs above directly
 
     def union(self, other: "ProfilerConfig") -> "ProfilerConfig":
-        assert self.tool == other.tool, f"Cannot union ProfilerConfig with different tools: {self.tool} vs {other.tool}"
+        assert (
+            self.tool == other.tool
+        ), f"Cannot union ProfilerConfig with different tools: {self.tool} vs {other.tool}"
         return ProfilerConfig(
             tool=self.tool,
             enable=self.enable or other.enable,
@@ -108,9 +126,9 @@ class ProfilerConfig(BaseConfig):
         )
 
     def intersect(self, other: "ProfilerConfig") -> "ProfilerConfig":
-        assert self.tool == other.tool, (
-            f"Cannot intersect ProfilerConfig with different tools: {self.tool} vs {other.tool}"
-        )
+        assert (
+            self.tool == other.tool
+        ), f"Cannot intersect ProfilerConfig with different tools: {self.tool} vs {other.tool}"
         return ProfilerConfig(
             tool=self.tool,
             enable=self.enable and other.enable,
@@ -121,6 +139,6 @@ class ProfilerConfig(BaseConfig):
 
     def __post_init__(self) -> None:
         """config validation logics go here"""
-        assert isinstance(self.ranks, set | list | tuple), (
-            f"Profiler ranks must be of type list, got {type(self.ranks)}"
-        )
+        assert isinstance(
+            self.ranks, set | list | tuple
+        ), f"Profiler ranks must be of type list, got {type(self.ranks)}"

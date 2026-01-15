@@ -64,7 +64,9 @@ def test_get_dynamic_pipeline_shards(layer_num, pp_size, gt):
     if isinstance(gt, list):
         shards = get_dynamic_pipeline_shards(layer_num, pp_size)
         assert len(shards) == len(gt) == pp_size, f"Expected {pp_size} shards, got {len(shards)}"
-        assert all([shard == gt[i] for i, shard in enumerate(shards)]), f"Expected shards {gt}, got {shards}"
+        assert all(
+            [shard == gt[i] for i, shard in enumerate(shards)]
+        ), f"Expected shards {gt}, got {shards}"
     elif issubclass(gt, Exception):
         with pytest.raises(gt):
             shards = get_dynamic_pipeline_shards(layer_num, pp_size)

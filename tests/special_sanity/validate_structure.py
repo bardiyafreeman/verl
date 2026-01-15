@@ -51,7 +51,9 @@ def find_violations(tests_root: Path, allowed: set[str], allowed_files: list[str
             continue
         rel_parts = test_file.relative_to(tests_root).parts
         if len(rel_parts) < 2:
-            errors.append(f"{test_file}: must be inside one of {sorted(allowed)} (not at tests root)")
+            errors.append(
+                f"{test_file}: must be inside one of {sorted(allowed)} (not at tests root)"
+            )
             continue
 
         first_folder = rel_parts[0]
@@ -64,7 +66,9 @@ def find_violations(tests_root: Path, allowed: set[str], allowed_files: list[str
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Check that test files follow tests/<module>/… layout.")
+    parser = argparse.ArgumentParser(
+        description="Check that test files follow tests/<module>/… layout."
+    )
     parser.add_argument(
         "--impl-root",
         type=Path,

@@ -202,9 +202,14 @@ def _iterate_state_dict(
         ret = iter_object
     elif isinstance(iter_object, dict):
         if companion_obj is not None and (
-            not isinstance(companion_obj, dict) or set(companion_obj.keys()) != set(iter_object.keys())
+            not isinstance(companion_obj, dict)
+            or set(companion_obj.keys()) != set(iter_object.keys())
         ):
-            msg = "" if isinstance(companion_obj, dict) else f"{set(companion_obj.keys())=} {set(iter_object.keys())=}"
+            msg = (
+                ""
+                if isinstance(companion_obj, dict)
+                else f"{set(companion_obj.keys())=} {set(iter_object.keys())=}"
+            )
             raise CompanionMismatch(msg)
 
         ret = {
@@ -313,7 +318,9 @@ def _gather_state_dict(
         # As a result, we have to rely on the user to tell us the correct one.
         cpu_device = torch.device("cpu")
         output_tensor = _all_gather_sharded_tensor(value, pg, device)
-        local_shard_device = value.local_shards()[0].tensor.device if value.local_shards() else cpu_device
+        local_shard_device = (
+            value.local_shards()[0].tensor.device if value.local_shards() else cpu_device
+        )
         if output_tensor.device != local_shard_device:
             value = output_tensor.to(local_shard_device)
         else:
@@ -633,7 +640,8 @@ def _distribute_tensors(
             full_tensor.shape, local_state.device_mesh, local_state.placements
         )
         slices = [
-            slice(cur_offset, cur_offset + cur_shape) for cur_shape, cur_offset in zip(shape, offset, strict=False)
+            slice(cur_offset, cur_offset + cur_shape)
+            for cur_shape, cur_offset in zip(shape, offset, strict=False)
         ]
         if local_state.is_meta:
             # Use .clone() here rather than view to clone and return only the sliced portion, minimizing memory access and cost.

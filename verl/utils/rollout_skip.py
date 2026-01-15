@@ -62,7 +62,9 @@ class RolloutSkip:
 
     @property
     def curr_path_dump(self):
-        return self.dumped_dir.joinpath(f"{self.exp_name}_{self.project_name}_GBS{self.gbs}__N{self.n}").absolute()
+        return self.dumped_dir.joinpath(
+            f"{self.exp_name}_{self.project_name}_GBS{self.gbs}__N{self.n}"
+        ).absolute()
 
     def wrap_generate_sequences(self):
         try:

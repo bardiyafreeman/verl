@@ -38,7 +38,9 @@ def build_generate_fn(gen_bs, n):
 
     def iterate():
         while True:
-            prompt = torch.randint(len_tokenizer, size=(gen_bs, len_prompt)).repeat_interleave(n, dim=0)
+            prompt = torch.randint(len_tokenizer, size=(gen_bs, len_prompt)).repeat_interleave(
+                n, dim=0
+            )
             generate = torch.randint(len_tokenizer, size=(gen_bs * n, len_response))
             data = DataProto.from_dict(tensors={"prompt": prompt, "response": generate})
             yield data
@@ -119,7 +121,9 @@ class TestRolloutSkip:
         assert "Successfully dump data in" in captured.out
         # * get file size, estimate file size
         file_size = skip.curr_path_dump.stat().st_size
-        est_file_size = (len_prompt + len_response) * skip.gbs * skip.n * result.batch["prompt"].dtype.itemsize
+        est_file_size = (
+            (len_prompt + len_response) * skip.gbs * skip.n * result.batch["prompt"].dtype.itemsize
+        )
         assert file_size >= est_file_size, "Dumped file size is smaller than expected"
 
     def test_generate_with_wrap(self, mock_rollout_wg, capsys):

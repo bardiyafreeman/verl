@@ -77,7 +77,12 @@ def test_single_turn(init_config):
                 "content": "Let's play a role playing game. Your name is Alice, your favorite color is blue.",
             }
         ],
-        [{"role": "user", "content": "Let's play a role playing game. Your name is Bob, your favorite color is red."}],
+        [
+            {
+                "role": "user",
+                "content": "Let's play a role playing game. Your name is Bob, your favorite color is red.",
+            }
+        ],
     ]
     batch = DataProto(
         non_tensor_batch={
@@ -126,7 +131,9 @@ class WeatherTool(BaseTool):
         schema = get_json_schema(self.get_current_temperature)
         return OpenAIFunctionToolSchema(**schema)
 
-    async def execute(self, instance_id: str, parameters: dict[str, Any], **kwargs) -> tuple[ToolResponse, float, dict]:
+    async def execute(
+        self, instance_id: str, parameters: dict[str, Any], **kwargs
+    ) -> tuple[ToolResponse, float, dict]:
         try:
             result = self.get_current_temperature(**parameters)
             return ToolResponse(text=json.dumps(result)), 0, {}
@@ -158,7 +165,9 @@ class WeatherToolWithData(BaseTool):
             "unit": unit,
         }
 
-    async def execute(self, instance_id: str, parameters: dict[str, Any], **kwargs) -> tuple[ToolResponse, float, dict]:
+    async def execute(
+        self, instance_id: str, parameters: dict[str, Any], **kwargs
+    ) -> tuple[ToolResponse, float, dict]:
         try:
             result = self.get_temperature_date(**parameters)
             return ToolResponse(text=json.dumps(result)), 0, {}
@@ -219,7 +228,10 @@ def test_tool_agent(init_config):
                 "content": "You are Qwen, created by Alibaba Cloud. You are a helpful assistant.\n\n"
                 "Current Date: 2024-09-30",
             },
-            {"role": "user", "content": "What's the temperature in San Francisco now? How about tomorrow?"},
+            {
+                "role": "user",
+                "content": "What's the temperature in San Francisco now? How about tomorrow?",
+            },
         ],
     ]
     batch = DataProto(
@@ -260,12 +272,12 @@ def test_tool_agent(init_config):
         valid_tokens = responses[i][response_mask[i].bool()]
         response_without_obs = tokenizer.decode(valid_tokens)
 
-        assert "<tool_response>" not in response_without_obs, (
-            f"found <tool_response> in response: {response_without_obs}"
-        )
-        assert "</tool_response>" not in response_without_obs, (
-            f"found </tool_response> in response: {response_without_obs}"
-        )
+        assert (
+            "<tool_response>" not in response_without_obs
+        ), f"found <tool_response> in response: {response_without_obs}"
+        assert (
+            "</tool_response>" not in response_without_obs
+        ), f"found </tool_response> in response: {response_without_obs}"
         print("=========================")
         print(response_with_obs)
         print("---")

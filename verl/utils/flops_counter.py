@@ -140,7 +140,9 @@ class FlopsCounter:
         num_attention_heads = self.config.num_attention_heads
         intermediate_size = self.config.intermediate_size
 
-        head_dim = getattr(self.config, "head_dim", self.config.hidden_size // self.config.num_attention_heads)
+        head_dim = getattr(
+            self.config, "head_dim", self.config.hidden_size // self.config.num_attention_heads
+        )
         q_size = num_attention_heads * head_dim
         k_size = num_key_value_heads * head_dim
         v_size = num_key_value_heads * head_dim
@@ -201,8 +203,10 @@ class FlopsCounter:
         emd_and_lm_head_N = vocab_size * hidden_size * 2
         # non-attn all_layer parm
         moe_N = (
-            (moe_gata_N + moe_expertmlp_N + attn_linear_N) * (num_hidden_layers - first_k_dense_replace)
-            + (hidden_size * self.config.intermediate_size * 3 + attn_linear_N) * first_k_dense_replace
+            (moe_gata_N + moe_expertmlp_N + attn_linear_N)
+            * (num_hidden_layers - first_k_dense_replace)
+            + (hidden_size * self.config.intermediate_size * 3 + attn_linear_N)
+            * first_k_dense_replace
             + emd_and_lm_head_N
         )
         # non-attn all_layer & all_token fwd & bwd flops
@@ -230,7 +234,9 @@ class FlopsCounter:
         moe_topk = self.config.num_experts_per_tok
         num_experts = self.config.num_experts
 
-        head_dim = getattr(self.config, "head_dim", self.config.hidden_size // self.config.num_attention_heads)
+        head_dim = getattr(
+            self.config, "head_dim", self.config.hidden_size // self.config.num_attention_heads
+        )
         q_size = num_attention_heads * head_dim
         k_size = num_key_value_heads * head_dim
         v_size = num_key_value_heads * head_dim
@@ -264,7 +270,9 @@ class FlopsCounter:
         num_attention_heads = self.config.num_attention_heads
         intermediate_size = self.config.intermediate_size
 
-        head_dim = getattr(self.config, "head_dim", self.config.hidden_size // self.config.num_attention_heads)
+        head_dim = getattr(
+            self.config, "head_dim", self.config.hidden_size // self.config.num_attention_heads
+        )
         q_size = num_attention_heads * head_dim
         k_size = num_key_value_heads * head_dim
         v_size = num_key_value_heads * head_dim
@@ -289,7 +297,11 @@ class FlopsCounter:
         sliding_window_pattern = getattr(self.config, "sliding_window_pattern", 6)
 
         # If layer_types is not provided, generate it based on sliding_window_pattern
-        if layer_types is None and sliding_window is not None and sliding_window_pattern is not None:
+        if (
+            layer_types is None
+            and sliding_window is not None
+            and sliding_window_pattern is not None
+        ):
             layer_types = [
                 "sliding_attention" if bool((i + 1) % sliding_window_pattern) else "full_attention"
                 for i in range(num_hidden_layers)

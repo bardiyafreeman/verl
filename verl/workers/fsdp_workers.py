@@ -39,7 +39,11 @@ import verl.utils.torch_functional as verl_F
 from verl import DataProto
 from verl.models.transformers.monkey_patch import apply_monkey_patch
 from verl.single_controller.base import Worker
-from verl.single_controller.base.decorator import Dispatch, make_nd_compute_dataproto_dispatch_fn, register
+from verl.single_controller.base.decorator import (
+    Dispatch,
+    make_nd_compute_dataproto_dispatch_fn,
+    register,
+)
 from verl.utils import hf_processor, hf_tokenizer
 from verl.utils.activation_offload import enable_activation_offloading
 from verl.utils.checkpoint.fsdp_checkpoint_manager import FSDPCheckpointManager
@@ -72,7 +76,13 @@ from verl.utils.fsdp_utils import (
 )
 from verl.utils.import_utils import import_external_libs
 from verl.utils.model import compute_position_id_with_mask
-from verl.utils.profiler import DistProfiler, DistProfilerExtension, ProfilerConfig, log_gpu_memory_usage, simple_timer
+from verl.utils.profiler import (
+    DistProfiler,
+    DistProfilerExtension,
+    ProfilerConfig,
+    log_gpu_memory_usage,
+    simple_timer,
+)
 from verl.utils.profiler.performance import reduce_timing, topk_reduce_ratio_min_max
 from verl.utils.py_functional import convert_to_regular_types
 from verl.workers.config import FSDPCriticConfig, FSDPEngineConfig, RolloutConfig
@@ -86,10 +96,14 @@ device_name = get_device_name()
 
 def create_device_mesh(world_size, fsdp_size):
     if fsdp_size < 0 or fsdp_size >= world_size:
-        device_mesh = init_device_mesh(device_name, mesh_shape=(world_size,), mesh_dim_names=["fsdp"])
+        device_mesh = init_device_mesh(
+            device_name, mesh_shape=(world_size,), mesh_dim_names=["fsdp"]
+        )
     else:
         device_mesh = init_device_mesh(
-            device_name, mesh_shape=(world_size // fsdp_size, fsdp_size), mesh_dim_names=["ddp", "fsdp"]
+            device_name,
+            mesh_shape=(world_size // fsdp_size, fsdp_size),
+            mesh_dim_names=["ddp", "fsdp"],
         )
     return device_mesh
 
@@ -102,7 +116,9 @@ def get_sharding_strategy(device_mesh):
     elif device_mesh.ndim == 2:
         sharding_strategy = ShardingStrategy.HYBRID_SHARD
     else:
-        raise NotImplementedError(f"Get device mesh ndim={device_mesh.ndim}, but only support 1 or 2")
+        raise NotImplementedError(
+            f"Get device mesh ndim={device_mesh.ndim}, but only support 1 or 2"
+        )
     return sharding_strategy
 
 
@@ -132,22 +148,30 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         # build device mesh for FSDP
         world_size = torch.distributed.get_world_size()
         # TODO(sgm): support FSDP hybrid shard for larger model
-        self.device_mesh = create_device_mesh(world_size=world_size, fsdp_size=self.config.actor.fsdp_config.fsdp_size)
+        self.device_mesh = create_device_mesh(
+            world_size=world_size, fsdp_size=self.config.actor.fsdp_config.fsdp_size
+        )
 
         # build device mesh for Ulysses Sequence Parallel
         self.ulysses_device_mesh = None
-        self.ulysses_sequence_parallel_size = self.config.actor.get("ulysses_sequence_parallel_size", 1)
+        self.ulysses_sequence_parallel_size = self.config.actor.get(
+            "ulysses_sequence_parallel_size", 1
+        )
         dp = world_size // self.ulysses_sequence_parallel_size
         if self.ulysses_sequence_parallel_size > 1:
             self.ulysses_device_mesh = init_device_mesh(
-                device_name, mesh_shape=(dp, self.ulysses_sequence_parallel_size), mesh_dim_names=["dp", "sp"]
+                device_name,
+                mesh_shape=(dp, self.ulysses_sequence_parallel_size),
+                mesh_dim_names=["dp", "sp"],
             )
 
         # create training dispatch
         if self.ulysses_device_mesh is not None:
             is_collect = self.ulysses_device_mesh["sp"].get_local_rank() == 0
             self._register_dispatch_collect_info(
-                "actor", dp_rank=self.ulysses_device_mesh["dp"].get_local_rank(), is_collect=is_collect
+                "actor",
+                dp_rank=self.ulysses_device_mesh["dp"].get_local_rank(),
+                is_collect=is_collect,
             )
         else:
             self._register_dispatch_collect_info("actor", dp_rank=self.rank, is_collect=True)
@@ -184,7 +208,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             )
         # omega_profiler_config is DictConfig
         # profiler_config is a ProfilerConfig dataclass
-        profiler_config = omega_conf_to_dataclass(omega_profiler_config, dataclass_type=ProfilerConfig)
+        profiler_config = omega_conf_to_dataclass(
+            omega_profiler_config, dataclass_type=ProfilerConfig
+        )
         if omega_profiler_config.get("tool", None) in ["npu", "nsys", "torch"]:
             tool_config = omega_conf_to_dataclass(
                 omega_profiler_config.get("tool_config", {}).get(omega_profiler_config.get("tool"))
@@ -199,7 +225,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         self._is_offload_optimizer = False
         if self._is_actor:
             self._is_offload_param = self.config.actor.fsdp_config.get("param_offload", False)
-            self._is_offload_optimizer = self.config.actor.fsdp_config.get("optimizer_offload", False)
+            self._is_offload_optimizer = self.config.actor.fsdp_config.get(
+                "optimizer_offload", False
+            )
         elif self._is_ref:
             # TODO: it seems that manual offload is slowly than FSDP offload
             self._is_offload_param = self.config.ref.fsdp_config.get("param_offload", False)
@@ -207,7 +235,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         # normalize config
         if self._is_actor:
             self.config.actor.ppo_mini_batch_size *= self.config.rollout.n
-            self.config.actor.ppo_mini_batch_size //= self.device_mesh.size() // self.ulysses_sequence_parallel_size
+            self.config.actor.ppo_mini_batch_size //= (
+                self.device_mesh.size() // self.ulysses_sequence_parallel_size
+            )
             assert self.config.actor.ppo_mini_batch_size > 0, (
                 f"ppo_mini_batch_size {self.config.actor.ppo_mini_batch_size} should be larger than 0 after "
                 f"normalization"
@@ -217,14 +247,24 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
                 self.config.actor.ppo_micro_batch_size //= (
                     self.device_mesh.size() // self.ulysses_sequence_parallel_size
                 )
-                self.config.actor.ppo_micro_batch_size_per_gpu = self.config.actor.ppo_micro_batch_size
+                self.config.actor.ppo_micro_batch_size_per_gpu = (
+                    self.config.actor.ppo_micro_batch_size
+                )
 
             if self.config.actor.ppo_micro_batch_size_per_gpu is not None:
-                assert self.config.actor.ppo_mini_batch_size % self.config.actor.ppo_micro_batch_size_per_gpu == 0, (
+                assert (
+                    self.config.actor.ppo_mini_batch_size
+                    % self.config.actor.ppo_micro_batch_size_per_gpu
+                    == 0
+                ), (
                     f"normalized ppo_mini_batch_size {self.config.actor.ppo_mini_batch_size} should be divisible by "
                     f"ppo_micro_batch_size_per_gpu {self.config.actor.ppo_micro_batch_size_per_gpu}"
                 )
-                assert self.config.actor.ppo_mini_batch_size // self.config.actor.ppo_micro_batch_size_per_gpu > 0, (
+                assert (
+                    self.config.actor.ppo_mini_batch_size
+                    // self.config.actor.ppo_micro_batch_size_per_gpu
+                    > 0
+                ), (
                     f"normalized ppo_mini_batch_size {self.config.actor.ppo_mini_batch_size} should be larger than "
                     f"ppo_micro_batch_size_per_gpu {self.config.actor.ppo_micro_batch_size_per_gpu}"
                 )
@@ -234,11 +274,17 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             self.config.rollout.log_prob_micro_batch_size //= (
                 self.device_mesh.size() // self.ulysses_sequence_parallel_size
             )
-            self.config.rollout.log_prob_micro_batch_size_per_gpu = self.config.rollout.log_prob_micro_batch_size
+            self.config.rollout.log_prob_micro_batch_size_per_gpu = (
+                self.config.rollout.log_prob_micro_batch_size
+            )
         # normalize ref config
         if self._is_ref and self.config.ref.log_prob_micro_batch_size is not None:
-            self.config.ref.log_prob_micro_batch_size //= self.device_mesh.size() // self.ulysses_sequence_parallel_size
-            self.config.ref.log_prob_micro_batch_size_per_gpu = self.config.ref.log_prob_micro_batch_size
+            self.config.ref.log_prob_micro_batch_size //= (
+                self.device_mesh.size() // self.ulysses_sequence_parallel_size
+            )
+            self.config.ref.log_prob_micro_batch_size_per_gpu = (
+                self.config.ref.log_prob_micro_batch_size
+            )
 
     def _build_model_optimizer(
         self,
@@ -292,7 +338,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         if getattr(actor_model_config, "model_type", None) == "kimi_vl":
             actor_model_config.text_config.topk_method = "greedy"
 
-        self.generation_config = get_generation_config(local_path, trust_remote_code=trust_remote_code)
+        self.generation_config = get_generation_config(
+            local_path, trust_remote_code=trust_remote_code
+        )
 
         override_config_kwargs = {
             "bos_token_id": self.tokenizer.bos_token_id,
@@ -331,7 +379,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
 
             fused_kernel_options = self.config.model.get("fused_kernel_options", None)
             fused_kernels_backend = (
-                fused_kernel_options.get("impl_backend", None) if fused_kernel_options is not None else None
+                fused_kernel_options.get("impl_backend", None)
+                if fused_kernel_options is not None
+                else None
             )
 
             apply_monkey_patch(
@@ -346,7 +396,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             actor_module.to(torch_dtype)
 
             if enable_gradient_checkpointing:
-                actor_module.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                actor_module.gradient_checkpointing_enable(
+                    gradient_checkpointing_kwargs={"use_reentrant": False}
+                )
             if self._is_lora:
                 print("Applying LoRA to actor module")
                 actor_module.enable_input_require_grads()
@@ -371,14 +423,20 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         mixed_precision_config = fsdp_config.get("mixed_precision", None)
         if mixed_precision_config is not None:
             param_dtype = PrecisionType.to_dtype(mixed_precision_config.get("param_dtype", "bf16"))
-            reduce_dtype = PrecisionType.to_dtype(mixed_precision_config.get("reduce_dtype", "fp32"))
-            buffer_dtype = PrecisionType.to_dtype(mixed_precision_config.get("buffer_dtype", "fp32"))
+            reduce_dtype = PrecisionType.to_dtype(
+                mixed_precision_config.get("reduce_dtype", "fp32")
+            )
+            buffer_dtype = PrecisionType.to_dtype(
+                mixed_precision_config.get("buffer_dtype", "fp32")
+            )
         else:
             param_dtype = torch.bfloat16
             reduce_dtype = torch.float32
             buffer_dtype = torch.float32
 
-        mixed_precision = MixedPrecision(param_dtype=param_dtype, reduce_dtype=reduce_dtype, buffer_dtype=buffer_dtype)
+        mixed_precision = MixedPrecision(
+            param_dtype=param_dtype, reduce_dtype=reduce_dtype, buffer_dtype=buffer_dtype
+        )
 
         auto_wrap_policy = get_fsdp_wrap_policy(
             module=actor_module,
@@ -416,7 +474,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
                 forward_prefetch=fsdp_config.get("forward_prefetch", False),
             )
         elif fsdp_strategy == "fsdp2":
-            assert CPUOffloadPolicy is not None, "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
+            assert (
+                CPUOffloadPolicy is not None
+            ), "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
             mp_policy = MixedPrecisionPolicy(
                 param_dtype=param_dtype, reduce_dtype=reduce_dtype, cast_forward_inputs=True
             )
@@ -442,13 +502,18 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             raise NotImplementedError(f"not implement {fsdp_strategy}")
 
         if enable_activation_offload:
-            enable_activation_offloading(actor_module_fsdp, fsdp_strategy, enable_gradient_checkpointing)
+            enable_activation_offloading(
+                actor_module_fsdp, fsdp_strategy, enable_gradient_checkpointing
+            )
 
         log_gpu_memory_usage(f"After {role} FSDP init", logger=logger)
 
         # TODO: add more optimizer args into config
         if role == "actor" and optim_config is not None:
-            from verl.utils.torch_functional import get_constant_schedule_with_warmup, get_cosine_schedule_with_warmup
+            from verl.utils.torch_functional import (
+                get_constant_schedule_with_warmup,
+                get_cosine_schedule_with_warmup,
+            )
 
             actor_optimizer = optim.AdamW(
                 actor_module_fsdp.parameters(),
@@ -497,9 +562,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         # TODO(sgm): support FSDP hybrid shard for larger model
         infer_tp = self.config.rollout.tensor_model_parallel_size
         dp = self.world_size // infer_tp
-        assert self.world_size % infer_tp == 0, (
-            f"rollout world_size: {self.world_size} is not divisible by infer_tp: {infer_tp}"
-        )
+        assert (
+            self.world_size % infer_tp == 0
+        ), f"rollout world_size: {self.world_size} is not divisible by infer_tp: {infer_tp}"
         rollout_device_mesh = init_device_mesh(
             device_name, mesh_shape=(dp, infer_tp), mesh_dim_names=["dp", "infer_tp"]
         )
@@ -528,9 +593,17 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             from verl.workers.sharding_manager.fsdp_vllm import FSDPVLLMShardingManager
 
             log_gpu_memory_usage(f"Before building {rollout_name} rollout", logger=logger)
-            local_path = copy_to_local(self.config.model.path, use_shm=self.config.model.get("use_shm", False))
+            local_path = copy_to_local(
+                self.config.model.path, use_shm=self.config.model.get("use_shm", False)
+            )
             lora_kwargs = (
-                {"lora_kwargs": {"enable_lora": True, "max_loras": 1, "max_lora_rank": self._lora_rank}}
+                {
+                    "lora_kwargs": {
+                        "enable_lora": True,
+                        "max_loras": 1,
+                        "max_lora_rank": self._lora_rank,
+                    }
+                }
                 if self._is_lora
                 else {}
             )
@@ -612,7 +685,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         # This is used to import external_lib into the huggingface systems
         import_external_libs(self.config.model.get("external_lib", None))
 
-        override_model_config = OmegaConf.to_container(OmegaConf.create(self.config.model.get("override_config", {})))
+        override_model_config = OmegaConf.to_container(
+            OmegaConf.create(self.config.model.get("override_config", {}))
+        )
         use_remove_padding = self.config.model.get("use_remove_padding", False)
         use_shm = self.config.model.get("use_shm", False)
         use_fused_kernels = self.config.model.get("use_fused_kernels", False)
@@ -639,7 +714,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
                 override_model_config=override_model_config,
                 use_remove_padding=use_remove_padding,
                 use_fused_kernels=use_fused_kernels,
-                enable_gradient_checkpointing=self.config.model.get("enable_gradient_checkpointing", False),
+                enable_gradient_checkpointing=self.config.model.get(
+                    "enable_gradient_checkpointing", False
+                ),
                 trust_remote_code=self.config.model.get("trust_remote_code", False),
                 use_liger=self.config.model.get("use_liger", False),
                 role="actor",
@@ -661,7 +738,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         if self._is_actor:
             actor_cfg = omega_conf_to_dataclass(self.config.actor)
             self.actor = DataParallelPPOActor(
-                config=actor_cfg, actor_module=self.actor_module_fsdp, actor_optimizer=self.actor_optimizer
+                config=actor_cfg,
+                actor_module=self.actor_module_fsdp,
+                actor_optimizer=self.actor_optimizer,
             )
 
         if self._is_rollout:
@@ -693,7 +772,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             with open_dict(self.config.ref):
                 self.config.ref.use_remove_padding = use_remove_padding
                 self.config.ref.use_fused_kernels = use_fused_kernels
-            self.ref_policy = DataParallelPPOActor(config=self.config.ref, actor_module=self.ref_module_fsdp)
+            self.ref_policy = DataParallelPPOActor(
+                config=self.config.ref, actor_module=self.ref_module_fsdp
+            )
 
         if self._is_actor:
             self.flops_counter = FlopsCounter(self.actor_model_config)
@@ -709,7 +790,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             # If ActorRolloutRefWorker is initialized as a standalone rollout,
             # create a checkpoint manager for FSDP model to allow loading FSDP checkpoints for rollout.
 
-            checkpoint_contents = OmegaConf.create({"load_contents": ["model"], "save_contents": []})
+            checkpoint_contents = OmegaConf.create(
+                {"load_contents": ["model"], "save_contents": []}
+            )
             self.checkpoint_manager = FSDPCheckpointManager(
                 model=self.actor_module_fsdp,
                 optimizer=None,
@@ -728,19 +811,27 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             load_fsdp_optimizer(optimizer=self.actor_optimizer, device_id=get_device_id())
 
         with self.ulysses_sharding_manager:
-            data = data.to("cpu")  # data will to device with each micro batch on actor.update_policy
+            data = data.to(
+                "cpu"
+            )  # data will to device with each micro batch on actor.update_policy
 
             # perform training
             with Timer(name="update_policy", logger=None) as timer:
                 metrics = self.actor.update_policy(data=data)
             delta_time = timer.last
             global_num_tokens = data.meta_info["global_token_num"]
-            estimated_flops, promised_flops = self.flops_counter.estimate_flops(global_num_tokens, delta_time)
+            estimated_flops, promised_flops = self.flops_counter.estimate_flops(
+                global_num_tokens, delta_time
+            )
             metrics["perf/mfu/actor"] = (
                 estimated_flops * self.config.actor.ppo_epochs / promised_flops / self.world_size
             )
-            metrics["perf/max_memory_allocated_gb"] = get_torch_device().max_memory_allocated() / (1024**3)
-            metrics["perf/max_memory_reserved_gb"] = get_torch_device().max_memory_reserved() / (1024**3)
+            metrics["perf/max_memory_allocated_gb"] = get_torch_device().max_memory_allocated() / (
+                1024**3
+            )
+            metrics["perf/max_memory_reserved_gb"] = get_torch_device().max_memory_reserved() / (
+                1024**3
+            )
             metrics["perf/cpu_memory_used_gb"] = psutil.virtual_memory().used / (1024**3)
 
             lr = self.actor_lr_scheduler.get_last_lr()[0]
@@ -770,12 +861,16 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         assert self._is_rollout
 
         meta_info = {
-            "eos_token_id": self.generation_config.eos_token_id
-            if self.generation_config is not None
-            else self.tokenizer.eos_token_id,
-            "pad_token_id": self.generation_config.pad_token_id
-            if self.generation_config is not None
-            else self.tokenizer.pad_token_id,
+            "eos_token_id": (
+                self.generation_config.eos_token_id
+                if self.generation_config is not None
+                else self.tokenizer.eos_token_id
+            ),
+            "pad_token_id": (
+                self.generation_config.pad_token_id
+                if self.generation_config is not None
+                else self.tokenizer.pad_token_id
+            ),
         }
         prompts.meta_info.update(meta_info)
         timing_generate = {}
@@ -790,8 +885,8 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         timing_generate.update(self.rollout_sharding_manager.timing)
         # We calculate the average timing across all ranks
         # to make sure meta_info["timing"] is the same
-        timing_generate_topk_ratio, timing_generate_min, timing_generate_max = topk_reduce_ratio_min_max(
-            timing_generate["generate_sequences"]
+        timing_generate_topk_ratio, timing_generate_min, timing_generate_max = (
+            topk_reduce_ratio_min_max(timing_generate["generate_sequences"])
         )
         timing_generate = reduce_timing(timing_generate)
         timing_generate.update(
@@ -898,11 +993,16 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             load_fsdp_model_to_gpu(self.actor_module_fsdp)
 
         self.checkpoint_manager.save_checkpoint(
-            local_path=local_path, hdfs_path=hdfs_path, global_step=global_step, max_ckpt_to_keep=max_ckpt_to_keep
+            local_path=local_path,
+            hdfs_path=hdfs_path,
+            global_step=global_step,
+            max_ckpt_to_keep=max_ckpt_to_keep,
         )
         dist.barrier()
 
-        if self._is_lora and hasattr(getattr(self, "actor_module", self.actor_module_fsdp), "peft_config"):
+        if self._is_lora and hasattr(
+            getattr(self, "actor_module", self.actor_module_fsdp), "peft_config"
+        ):
             lora_save_path = os.path.join(local_path, "lora_adapter")
             peft_model = getattr(self, "actor_module", self.actor_module_fsdp)
             peft_config = {}
@@ -917,12 +1017,21 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
                     self.actor_module_fsdp = self.actor_module_fsdp.to(get_device_name())
                     lora_params = layered_summon_lora_params(self.actor_module_fsdp)
                     if dist.get_rank() == 0:
-                        save_file(lora_params, os.path.join(lora_save_path, "adapter_model.safetensors"))
-                        with open(os.path.join(lora_save_path, "adapter_config.json"), "w", encoding="utf-8") as f:
+                        save_file(
+                            lora_params, os.path.join(lora_save_path, "adapter_model.safetensors")
+                        )
+                        with open(
+                            os.path.join(lora_save_path, "adapter_config.json"),
+                            "w",
+                            encoding="utf-8",
+                        ) as f:
                             json.dump(peft_config, f, ensure_ascii=False, indent=4)
             except Exception as e:
                 log_with_rank(
-                    f"Save LoRA Adapter Error ({e})", rank=dist.get_rank(), logger=logger, log_only_rank_0=True
+                    f"Save LoRA Adapter Error ({e})",
+                    rank=dist.get_rank(),
+                    logger=logger,
+                    log_only_rank_0=True,
                 )
 
             dist.barrier()
@@ -971,7 +1080,9 @@ class CriticWorker(Worker, DistProfilerExtension):
     def __init__(self, config: FSDPCriticConfig):
         Worker.__init__(self)
         omega_profiler_config = config.get("profiler", {})
-        profiler_config = omega_conf_to_dataclass(omega_profiler_config, dataclass_type=ProfilerConfig)
+        profiler_config = omega_conf_to_dataclass(
+            omega_profiler_config, dataclass_type=ProfilerConfig
+        )
         if omega_profiler_config.get("tool", None) in ["npu", "nsys", "torch"]:
             tool_config = omega_conf_to_dataclass(
                 omega_profiler_config.get("tool_config", {}).get(omega_profiler_config.get("tool"))
@@ -1004,14 +1115,18 @@ class CriticWorker(Worker, DistProfilerExtension):
         dp = world_size // self.ulysses_sequence_parallel_size
         if self.ulysses_sequence_parallel_size > 1:
             self.ulysses_device_mesh = init_device_mesh(
-                device_name, mesh_shape=(dp, self.ulysses_sequence_parallel_size), mesh_dim_names=["dp", "sp"]
+                device_name,
+                mesh_shape=(dp, self.ulysses_sequence_parallel_size),
+                mesh_dim_names=["dp", "sp"],
             )
 
         # create training dispatch
         if self.ulysses_device_mesh is not None:
             is_collect = self.ulysses_device_mesh["sp"].get_local_rank() == 0
             self._register_dispatch_collect_info(
-                "critic", dp_rank=self.ulysses_device_mesh["dp"].get_local_rank(), is_collect=is_collect
+                "critic",
+                dp_rank=self.ulysses_device_mesh["dp"].get_local_rank(),
+                is_collect=is_collect,
             )
         else:
             self._register_dispatch_collect_info("critic", dp_rank=self.rank, is_collect=True)
@@ -1024,7 +1139,9 @@ class CriticWorker(Worker, DistProfilerExtension):
 
         # normalize config
         self.config.ppo_mini_batch_size *= self.config.rollout_n
-        self.config.ppo_mini_batch_size //= torch.distributed.get_world_size() // self.ulysses_sequence_parallel_size
+        self.config.ppo_mini_batch_size //= (
+            torch.distributed.get_world_size() // self.ulysses_sequence_parallel_size
+        )
         if self.config.ppo_micro_batch_size is not None:
             self.config.ppo_micro_batch_size //= (
                 torch.distributed.get_world_size() // self.ulysses_sequence_parallel_size
@@ -1036,11 +1153,15 @@ class CriticWorker(Worker, DistProfilerExtension):
             self.config.forward_micro_batch_size_per_gpu = self.config.forward_micro_batch_size
 
         if self.config.ppo_micro_batch_size_per_gpu is not None:
-            assert self.config.ppo_mini_batch_size % self.config.ppo_micro_batch_size_per_gpu == 0, (
+            assert (
+                self.config.ppo_mini_batch_size % self.config.ppo_micro_batch_size_per_gpu == 0
+            ), (
                 f"normalized ppo_mini_batch_size {self.config.ppo_mini_batch_size} should be divisible by "
                 f"ppo_micro_batch_size_per_gpu {self.config.ppo_micro_batch_size_per_gpu}"
             )
-            assert self.config.ppo_mini_batch_size // self.config.ppo_micro_batch_size_per_gpu > 0, (
+            assert (
+                self.config.ppo_mini_batch_size // self.config.ppo_micro_batch_size_per_gpu > 0
+            ), (
                 f"normalized ppo_mini_batch_size {self.config.ppo_mini_batch_size} should be larger than "
                 f"ppo_micro_batch_size_per_gpu {self.config.ppo_micro_batch_size_per_gpu}"
             )
@@ -1060,15 +1181,21 @@ class CriticWorker(Worker, DistProfilerExtension):
         # using random initialized model from any architecture. May not be the same as Actor.
 
         tokenizer_path = copy_to_local(config.model.tokenizer_path, use_shm=use_shm)
-        self.tokenizer = hf_tokenizer(tokenizer_path, trust_remote_code=config.model.get("trust_remote_code", False))
-        self.processor = hf_processor(tokenizer_path, trust_remote_code=config.model.get("trust_remote_code", False))
+        self.tokenizer = hf_tokenizer(
+            tokenizer_path, trust_remote_code=config.model.get("trust_remote_code", False)
+        )
+        self.processor = hf_processor(
+            tokenizer_path, trust_remote_code=config.model.get("trust_remote_code", False)
+        )
 
         if self.config.model.get("custom_chat_template", None) is not None:
             if self.processor is not None:
                 self.processor.chat_template = self.config.model.custom_chat_template
             else:
                 self.tokenizer.chat_template = self.config.model.custom_chat_template
-        override_config = OmegaConf.to_container(OmegaConf.create(self.config.model.get("override_config", {})))
+        override_config = OmegaConf.to_container(
+            OmegaConf.create(self.config.model.get("override_config", {}))
+        )
         override_config_kwargs = {
             "bos_token_id": self.tokenizer.bos_token_id,
             "eos_token_id": self.tokenizer.eos_token_id,
@@ -1122,7 +1249,9 @@ class CriticWorker(Worker, DistProfilerExtension):
             critic_module.to(torch_dtype)
 
             if config.model.get("enable_gradient_checkpointing", False):
-                critic_module.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                critic_module.gradient_checkpointing_enable(
+                    gradient_checkpointing_kwargs={"use_reentrant": False}
+                )
 
         if self._is_lora:
             print("Applying LoRA to critic module")
@@ -1146,14 +1275,20 @@ class CriticWorker(Worker, DistProfilerExtension):
         mixed_precision_config = fsdp_config.get("mixed_precision", None)
         if mixed_precision_config is not None:
             param_dtype = PrecisionType.to_dtype(mixed_precision_config.get("param_dtype", "bf16"))
-            reduce_dtype = PrecisionType.to_dtype(mixed_precision_config.get("reduce_dtype", "fp32"))
-            buffer_dtype = PrecisionType.to_dtype(mixed_precision_config.get("buffer_dtype", "fp32"))
+            reduce_dtype = PrecisionType.to_dtype(
+                mixed_precision_config.get("reduce_dtype", "fp32")
+            )
+            buffer_dtype = PrecisionType.to_dtype(
+                mixed_precision_config.get("buffer_dtype", "fp32")
+            )
         else:
             param_dtype = torch.bfloat16
             reduce_dtype = torch.float32
             buffer_dtype = torch.float32
 
-        mixed_precision = MixedPrecision(param_dtype=param_dtype, reduce_dtype=reduce_dtype, buffer_dtype=buffer_dtype)
+        mixed_precision = MixedPrecision(
+            param_dtype=param_dtype, reduce_dtype=reduce_dtype, buffer_dtype=buffer_dtype
+        )
 
         auto_wrap_policy = get_fsdp_wrap_policy(
             module=critic_module,
@@ -1182,7 +1317,9 @@ class CriticWorker(Worker, DistProfilerExtension):
                 cpu_offload=None,
             )
         elif config.strategy == "fsdp2":
-            assert CPUOffloadPolicy is not None, "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
+            assert (
+                CPUOffloadPolicy is not None
+            ), "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
             mp_policy = MixedPrecisionPolicy(
                 param_dtype=param_dtype, reduce_dtype=reduce_dtype, cast_forward_inputs=True
             )
@@ -1207,7 +1344,9 @@ class CriticWorker(Worker, DistProfilerExtension):
 
         if config.model.get("enable_activation_offload", False):
             enable_gradient_checkpointing = config.model.get("enable_gradient_checkpointing", False)
-            enable_activation_offloading(critic_module, config.strategy, enable_gradient_checkpointing)
+            enable_activation_offloading(
+                critic_module, config.strategy, enable_gradient_checkpointing
+            )
 
         log_gpu_memory_usage("After critic FSDP", logger=None)
 
@@ -1228,7 +1367,10 @@ class CriticWorker(Worker, DistProfilerExtension):
         if self.rank == 0:
             print(f"Total steps: {total_steps}, num_warmup_steps: {num_warmup_steps}")
 
-        from verl.utils.torch_functional import get_constant_schedule_with_warmup, get_cosine_schedule_with_warmup
+        from verl.utils.torch_functional import (
+            get_constant_schedule_with_warmup,
+            get_cosine_schedule_with_warmup,
+        )
 
         if warmup_style == "constant":
             critic_lr_scheduler = get_constant_schedule_with_warmup(
@@ -1256,8 +1398,8 @@ class CriticWorker(Worker, DistProfilerExtension):
 
         from verl.workers.critic import DataParallelPPOCritic
 
-        self.critic_module, self.critic_optimizer, self.critic_lr_scheduler = self._build_critic_model_optimizer(
-            self.config
+        self.critic_module, self.critic_optimizer, self.critic_lr_scheduler = (
+            self._build_critic_model_optimizer(self.config)
         )
 
         if self._is_offload_param:
@@ -1268,7 +1410,9 @@ class CriticWorker(Worker, DistProfilerExtension):
             log_gpu_memory_usage("After offload critic optimizer during init", logger=logger)
 
         self.critic = DataParallelPPOCritic(
-            config=self.config, critic_module=self.critic_module, critic_optimizer=self.critic_optimizer
+            config=self.config,
+            critic_module=self.critic_module,
+            critic_optimizer=self.critic_optimizer,
         )
 
         self.flops_counter = FlopsCounter(self.critic_model_config)
@@ -1319,8 +1463,12 @@ class CriticWorker(Worker, DistProfilerExtension):
             delta_time = timer.last
 
             global_num_tokens = data.meta_info["global_token_num"]
-            estimated_flops, promised_flops = self.flops_counter.estimate_flops(global_num_tokens, delta_time)
-            metrics["perf/mfu/critic"] = estimated_flops * self.config.ppo_epochs / promised_flops / self.world_size
+            estimated_flops, promised_flops = self.flops_counter.estimate_flops(
+                global_num_tokens, delta_time
+            )
+            metrics["perf/mfu/critic"] = (
+                estimated_flops * self.config.ppo_epochs / promised_flops / self.world_size
+            )
 
             lr = self.critic_lr_scheduler.get_last_lr()[0]
             metrics["critic/lr"] = lr
@@ -1344,7 +1492,10 @@ class CriticWorker(Worker, DistProfilerExtension):
             load_fsdp_model_to_gpu(self.critic_module)
 
         self.checkpoint_manager.save_checkpoint(
-            local_path=local_path, hdfs_path=hdfs_path, global_step=global_step, max_ckpt_to_keep=max_ckpt_to_keep
+            local_path=local_path,
+            hdfs_path=hdfs_path,
+            global_step=global_step,
+            max_ckpt_to_keep=max_ckpt_to_keep,
         )
 
         torch.distributed.barrier()
@@ -1380,7 +1531,9 @@ class RewardModelWorker(Worker, DistProfilerExtension):
         Worker.__init__(self)
 
         omega_profiler_config = config.get("profiler", {})
-        profiler_config = omega_conf_to_dataclass(omega_profiler_config, dataclass_type=ProfilerConfig)
+        profiler_config = omega_conf_to_dataclass(
+            omega_profiler_config, dataclass_type=ProfilerConfig
+        )
         if omega_profiler_config.get("tool", None) in ["npu", "nsys", "torch"]:
             tool_config = omega_conf_to_dataclass(
                 omega_profiler_config.get("tool_config", {}).get(omega_profiler_config.get("tool"))
@@ -1414,7 +1567,9 @@ class RewardModelWorker(Worker, DistProfilerExtension):
         dp = world_size // self.ulysses_sequence_parallel_size
         if self.ulysses_sequence_parallel_size > 1:
             self.ulysses_device_mesh = init_device_mesh(
-                device_name, mesh_shape=(dp, self.ulysses_sequence_parallel_size), mesh_dim_names=["dp", "sp"]
+                device_name,
+                mesh_shape=(dp, self.ulysses_sequence_parallel_size),
+                mesh_dim_names=["dp", "sp"],
             )
 
         self.ulysses_sharding_manager = FSDPUlyssesShardingManager(self.ulysses_device_mesh)
@@ -1423,7 +1578,9 @@ class RewardModelWorker(Worker, DistProfilerExtension):
         if self.ulysses_device_mesh is not None:
             is_collect = self.ulysses_device_mesh["sp"].get_local_rank() == 0
             self._register_dispatch_collect_info(
-                "reward", dp_rank=self.ulysses_device_mesh["dp"].get_local_rank(), is_collect=is_collect
+                "reward",
+                dp_rank=self.ulysses_device_mesh["dp"].get_local_rank(),
+                is_collect=is_collect,
             )
         else:
             self._register_dispatch_collect_info("reward", dp_rank=self.rank, is_collect=True)
@@ -1448,11 +1605,16 @@ class RewardModelWorker(Worker, DistProfilerExtension):
             self._do_switch_chat_template = False
         else:
             self._do_switch_chat_template = True
-            input_tokenizer_local_path = copy_to_local(config.model.input_tokenizer, use_shm=use_shm)
-            self.input_tokenizer = hf_tokenizer(
-                input_tokenizer_local_path, trust_remote_code=config.model.get("trust_remote_code", False)
+            input_tokenizer_local_path = copy_to_local(
+                config.model.input_tokenizer, use_shm=use_shm
             )
-            self.tokenizer = hf_tokenizer(local_path, trust_remote_code=config.model.get("trust_remote_code", False))
+            self.input_tokenizer = hf_tokenizer(
+                input_tokenizer_local_path,
+                trust_remote_code=config.model.get("trust_remote_code", False),
+            )
+            self.tokenizer = hf_tokenizer(
+                local_path, trust_remote_code=config.model.get("trust_remote_code", False)
+            )
 
         trust_remote_code = config.model.get("trust_remote_code", False)
         model_config = AutoConfig.from_pretrained(local_path, trust_remote_code=trust_remote_code)
@@ -1482,7 +1644,9 @@ class RewardModelWorker(Worker, DistProfilerExtension):
 
             reward_module.to(torch.bfloat16)
 
-        auto_wrap_policy = get_fsdp_wrap_policy(module=reward_module, config=self.config.model.fsdp_config)
+        auto_wrap_policy = get_fsdp_wrap_policy(
+            module=reward_module, config=self.config.model.fsdp_config
+        )
 
         fsdp_mesh = self.device_mesh
         sharding_strategy = get_sharding_strategy(fsdp_mesh)
@@ -1501,7 +1665,9 @@ class RewardModelWorker(Worker, DistProfilerExtension):
                 device_mesh=self.device_mesh,
             )
         elif config.strategy == "fsdp2":
-            assert CPUOffloadPolicy is not None, "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
+            assert (
+                CPUOffloadPolicy is not None
+            ), "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
             cpu_offload = CPUOffloadPolicy(pin_memory=True)
             fsdp_kwargs = {
                 "mesh": fsdp_mesh,
@@ -1552,7 +1718,9 @@ class RewardModelWorker(Worker, DistProfilerExtension):
                 # unpad the position_ids to align the rotary
                 if position_ids.dim() == 3:
                     position_ids_rmpad = (
-                        index_first_axis(rearrange(position_ids, "c b s ... -> (b s) c ..."), indices)
+                        index_first_axis(
+                            rearrange(position_ids, "c b s ... -> (b s) c ..."), indices
+                        )
                         .transpose(0, 1)
                         .unsqueeze(1)
                     )  # (3, bsz, seqlen) -> (3, 1, bsz * seqlen)
@@ -1564,12 +1732,17 @@ class RewardModelWorker(Worker, DistProfilerExtension):
                 # pad and slice the inputs if sp > 1
                 if self.ulysses_sequence_parallel_size > 1:
                     input_ids_rmpad, position_ids_rmpad, pad_size = ulysses_pad_and_slice_inputs(
-                        input_ids_rmpad, position_ids_rmpad, sp_size=self.ulysses_sequence_parallel_size
+                        input_ids_rmpad,
+                        position_ids_rmpad,
+                        sp_size=self.ulysses_sequence_parallel_size,
                     )
 
                 # only pass input_ids and position_ids to enable flash_attn_varlen
                 output = self.reward_module(
-                    input_ids=input_ids_rmpad, attention_mask=None, position_ids=position_ids_rmpad, use_cache=False
+                    input_ids=input_ids_rmpad,
+                    attention_mask=None,
+                    position_ids=position_ids_rmpad,
+                    use_cache=False,
                 )
                 reward_rmpad = output.logits
                 reward_rmpad = reward_rmpad.squeeze(0)  # (total_nnz)
@@ -1581,10 +1754,15 @@ class RewardModelWorker(Worker, DistProfilerExtension):
                     )
 
                 # pad it back
-                rm_score = pad_input(reward_rmpad, indices=indices, batch=batch_size, seqlen=seqlen).squeeze(-1)
+                rm_score = pad_input(
+                    reward_rmpad, indices=indices, batch=batch_size, seqlen=seqlen
+                ).squeeze(-1)
             else:
                 output = self.reward_module(
-                    input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids, use_cache=False
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    position_ids=position_ids,
+                    use_cache=False,
                 )
                 rm_score = output.logits  # (batch_size, seq_len, 1)
                 rm_score = rm_score.squeeze(-1)
@@ -1654,7 +1832,9 @@ class RewardModelWorker(Worker, DistProfilerExtension):
             if max_length is None:
                 max_length = src_max_length
 
-            model_inputs = target_tokenizer(prompt_with_chat_template, return_tensors="pt", add_special_tokens=False)
+            model_inputs = target_tokenizer(
+                prompt_with_chat_template, return_tensors="pt", add_special_tokens=False
+            )
             input_ids, attention_mask = verl_F.postprocess_data(
                 input_ids=model_inputs["input_ids"],
                 attention_mask=model_inputs["attention_mask"],
@@ -1672,7 +1852,11 @@ class RewardModelWorker(Worker, DistProfilerExtension):
 
         rm_position_ids = compute_position_id_with_mask(rm_attention_mask)
 
-        rm_inputs = {"input_ids": rm_input_ids, "attention_mask": rm_attention_mask, "position_ids": rm_position_ids}
+        rm_inputs = {
+            "input_ids": rm_input_ids,
+            "attention_mask": rm_attention_mask,
+            "position_ids": rm_position_ids,
+        }
 
         return DataProto.from_dict(rm_inputs)
 
@@ -1705,8 +1889,12 @@ class RewardModelWorker(Worker, DistProfilerExtension):
         with self.ulysses_sharding_manager:
             use_dynamic_bsz = self.config.use_dynamic_bsz
             if use_dynamic_bsz:
-                max_token_len = self.config.forward_max_token_len_per_gpu * self.ulysses_sequence_parallel_size
-                micro_batches, indices = rearrange_micro_batches(batch=rm_data.batch, max_token_len=max_token_len)
+                max_token_len = (
+                    self.config.forward_max_token_len_per_gpu * self.ulysses_sequence_parallel_size
+                )
+                micro_batches, indices = rearrange_micro_batches(
+                    batch=rm_data.batch, max_token_len=max_token_len
+                )
             else:
                 micro_batches = rm_data.batch.split(self.config.micro_batch_size_per_gpu)
             output = []
@@ -1781,7 +1969,9 @@ class AsyncActorRolloutRefWorker(ActorRolloutRefWorker):
         request_id: str,
         image_data: Optional[list[Any]] = None,
     ) -> list[int]:
-        ret = await self.rollout.generate(prompt_ids, sampling_params, request_id, image_data=image_data)
+        ret = await self.rollout.generate(
+            prompt_ids, sampling_params, request_id, image_data=image_data
+        )
         return ret
 
     @register(dispatch_mode=Dispatch.DIRECT_ROLLOUT_METHOD)

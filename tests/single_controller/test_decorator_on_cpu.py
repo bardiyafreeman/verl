@@ -47,7 +47,9 @@ class DecoratorTestWorker(Worker):
     @register(dispatch_mode=Dispatch.DP_COMPUTE_PROTO)
     def dp_compute(self, data: DataProto) -> DataProto:
         time.sleep(0.1)  # Simulate work
-        rank_value = torch.tensor(self.rank, device=data.batch["input"].device, dtype=data.batch["input"].dtype)
+        rank_value = torch.tensor(
+            self.rank, device=data.batch["input"].device, dtype=data.batch["input"].dtype
+        )
         data.batch["output"] = data.batch["input"] + self.value + rank_value
         return data
 
@@ -56,7 +58,9 @@ class DecoratorTestWorker(Worker):
     async def async_dp_compute(self, data: DataProto) -> DataProto:
         # Simulate async work
         await asyncio.sleep(0.1)  # Simulate async work
-        rank_value = torch.tensor(self.rank, device=data.batch["input"].device, dtype=data.batch["input"].dtype)
+        rank_value = torch.tensor(
+            self.rank, device=data.batch["input"].device, dtype=data.batch["input"].dtype
+        )
         data.batch["output_async"] = data.batch["input"] * 2 + self.value + rank_value
         return data
 
@@ -68,7 +72,9 @@ def test_decorator_dp_compute(ray_init_shutdown):
     Verifies the result correctness.
     """
     num_workers = 2
-    resource_pool = RayResourcePool([num_workers], use_gpu=False, max_colocate_count=1)  # Use CPU for simplicity
+    resource_pool = RayResourcePool(
+        [num_workers], use_gpu=False, max_colocate_count=1
+    )  # Use CPU for simplicity
     cls_with_args = RayClassWithInitArgs(cls=DecoratorTestWorker, initial_value=10)
     worker_group = RayWorkerGroup(
         resource_pool, cls_with_args, name_prefix=f"decorator_test_sync_dp_{int(time.time())}"
@@ -94,7 +100,9 @@ def test_decorator_dp_compute(ray_init_shutdown):
     expected_output_part2 = torch.tensor([2, 3], dtype=torch.float32) + 10 + 1
     expected_output = torch.cat([expected_output_part1, expected_output_part2])
 
-    torch.testing.assert_close(output.batch["output"], expected_output, msg="Sync DP compute output data mismatch")
+    torch.testing.assert_close(
+        output.batch["output"], expected_output, msg="Sync DP compute output data mismatch"
+    )
 
 
 # Test function for async def method with DP compute
@@ -137,5 +145,7 @@ def test_decorator_async_function(ray_init_shutdown):
     expected_output = torch.cat([expected_output_part1, expected_output_part2])
 
     torch.testing.assert_close(
-        result_data.batch["output_async"], expected_output, msg="Async DP compute output data mismatch"
+        result_data.batch["output_async"],
+        expected_output,
+        msg="Async DP compute output data mismatch",
     )

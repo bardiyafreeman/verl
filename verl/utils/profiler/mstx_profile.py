@@ -130,7 +130,9 @@ def get_npu_profiler(
         record_shapes=contents is None or "shapes" in contents,
         profile_memory=contents is None or "memory" in contents,
         activities=activites,
-        on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(profile_save_path, analyse_flag=analysis),
+        on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(
+            profile_save_path, analyse_flag=analysis
+        ),
         experimental_config=experimental_config,
     )
     return prof

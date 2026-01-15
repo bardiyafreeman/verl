@@ -39,7 +39,8 @@ def _megatron_calc_layer_map(config):
     for pp_rank_idx in range(pp_size):
         for virtual_pp_rank_idx in range(virtual_pp_size):
             layer_offset = (
-                virtual_pp_rank_idx * (config.num_hidden_layers // virtual_pp_size) + pp_rank_idx * num_layers_per_model
+                virtual_pp_rank_idx * (config.num_hidden_layers // virtual_pp_size)
+                + pp_rank_idx * num_layers_per_model
             )
             for layer_idx in range(num_layers_per_model):
                 layer_map[layer_offset + layer_idx] = (
@@ -51,7 +52,12 @@ def _megatron_calc_layer_map(config):
 
 
 def load_state_dict_to_megatron_qwen2(
-    state_dict, wrapped_models, config, params_dtype, is_value_model=False, tie_word_embeddings=False
+    state_dict,
+    wrapped_models,
+    config,
+    params_dtype,
+    is_value_model=False,
+    tie_word_embeddings=False,
 ):
     """Load merged state_dict to sharded Megatron module in training."""
     from megatron.core import DistributedDataParallel as LocalDDP
@@ -70,7 +76,9 @@ def load_state_dict_to_megatron_qwen2(
     def broadcast_params(module):
         for param in module.parameters():
             torch.distributed.broadcast(
-                param.data, src=mpu.get_data_parallel_src_rank(), group=mpu.get_data_parallel_group()
+                param.data,
+                src=mpu.get_data_parallel_src_rank(),
+                group=mpu.get_data_parallel_group(),
             )
 
     dp_rank = mpu.get_data_parallel_rank()
@@ -135,7 +143,9 @@ def load_state_dict_to_megatron_qwen2(
             tensor.data.copy_(weight)
         dist.broadcast(tensor, src=0, group=mp_group)
 
-    def _broadcast_tp_shard_tensor_vocab(tensor, name, chunk_dim=0, mutate_func=None) -> torch.Tensor:
+    def _broadcast_tp_shard_tensor_vocab(
+        tensor, name, chunk_dim=0, mutate_func=None
+    ) -> torch.Tensor:
         """broadcast tensor in tp shards across mp_group"""
         nonlocal state_dict
         nonlocal mp_group
@@ -171,9 +181,9 @@ def load_state_dict_to_megatron_qwen2(
                 requires_grad=False,
             )
         else:
-            assert tensor.shape == chunk_shape, (
-                f"rank #{torch.distributed.get_rank()} tensor {name} shape {tensor.shape} != {chunk_shape}"
-            )
+            assert (
+                tensor.shape == chunk_shape
+            ), f"rank #{torch.distributed.get_rank()} tensor {name} shape {tensor.shape} != {chunk_shape}"
             sync_tensor = torch.empty_like(tensor, device=get_device_id(), requires_grad=False)
 
         for i in range(tp_size):
@@ -218,9 +228,9 @@ def load_state_dict_to_megatron_qwen2(
                 requires_grad=False,
             )
         else:
-            assert tensor.shape == chunk_shape, (
-                f"rank #{torch.distributed.get_rank()} tensor {name} shape {tensor.shape} != {chunk_shape}"
-            )
+            assert (
+                tensor.shape == chunk_shape
+            ), f"rank #{torch.distributed.get_rank()} tensor {name} shape {tensor.shape} != {chunk_shape}"
             sync_tensor = torch.empty_like(tensor, device=get_device_id(), requires_grad=False)
 
         for i in range(tp_size):
@@ -241,15 +251,20 @@ def load_state_dict_to_megatron_qwen2(
             gate_weight = state_dict[gate_name]
             up_weight = state_dict[up_name]
             new_gate_up_weight = torch.empty(
-                config.intermediate_size * 2, config.hidden_size, dtype=params_dtype, device=get_device_id()
+                config.intermediate_size * 2,
+                config.hidden_size,
+                dtype=params_dtype,
+                device=get_device_id(),
             )
             for i in range(tp_size):
                 intermediate_size_tp = config.intermediate_size // tp_size
-                gate_weight_tp = gate_weight[i * intermediate_size_tp : (i + 1) * intermediate_size_tp]
+                gate_weight_tp = gate_weight[
+                    i * intermediate_size_tp : (i + 1) * intermediate_size_tp
+                ]
                 up_weight_tp = up_weight[i * intermediate_size_tp : (i + 1) * intermediate_size_tp]
-                new_gate_up_weight[intermediate_size_tp * 2 * i : intermediate_size_tp * 2 * (i + 1)].copy_(
-                    torch.cat([gate_weight_tp, up_weight_tp], dim=0)
-                )
+                new_gate_up_weight[
+                    intermediate_size_tp * 2 * i : intermediate_size_tp * 2 * (i + 1)
+                ].copy_(torch.cat([gate_weight_tp, up_weight_tp], dim=0))
 
             tensor_chunk = torch.chunk(new_gate_up_weight, tp_size, dim=0)
             chunk_shape = tensor_chunk[0].shape
@@ -306,10 +321,15 @@ def load_state_dict_to_megatron_qwen2(
                 total_size = q_size_tp + 2 * kv_size_tp
                 if not bias:
                     new_weight_qkv = torch.empty(
-                        total_size * tp_size, config.hidden_size, dtype=params_dtype, device=get_device_id()
+                        total_size * tp_size,
+                        config.hidden_size,
+                        dtype=params_dtype,
+                        device=get_device_id(),
                     )
                 else:
-                    new_weight_qkv = torch.empty(total_size * tp_size, dtype=params_dtype, device=get_device_id())
+                    new_weight_qkv = torch.empty(
+                        total_size * tp_size, dtype=params_dtype, device=get_device_id()
+                    )
                 for i in range(tp_size):
                     q_part = full_weight_q[i * q_size_tp : (i + 1) * q_size_tp]
                     k_part = full_weight_k[i * kv_size_tp : (i + 1) * kv_size_tp]
@@ -324,10 +344,15 @@ def load_state_dict_to_megatron_qwen2(
                 total_size = q_size_tp + 2 * kv_size_tp
                 if not bias:
                     new_weight_qkv = torch.empty(
-                        total_size * tp_size, config.hidden_size, dtype=params_dtype, device=get_device_id()
+                        total_size * tp_size,
+                        config.hidden_size,
+                        dtype=params_dtype,
+                        device=get_device_id(),
                     )
                 else:
-                    new_weight_qkv = torch.empty(total_size * tp_size, dtype=params_dtype, device=get_device_id())
+                    new_weight_qkv = torch.empty(
+                        total_size * tp_size, dtype=params_dtype, device=get_device_id()
+                    )
                 for i in range(tp_size):
                     q_part = full_weight_q[i * q_size_tp : (i + 1) * q_size_tp]
                     start_idx = i * config.num_key_value_heads // tp_size * hidden_size_per_head
@@ -348,7 +373,9 @@ def load_state_dict_to_megatron_qwen2(
         chunk_shape = obj_list[0]
         if chunk_shape is None:
             # all or none ranks in the mp_group should reach here
-            print_rank_0(f"tp_shard tensor:[{q_name, k_name, v_name}] not in state_dict, skip loading")
+            print_rank_0(
+                f"tp_shard tensor:[{q_name, k_name, v_name}] not in state_dict, skip loading"
+            )
             return
 
         if tensor is None:
@@ -359,9 +386,9 @@ def load_state_dict_to_megatron_qwen2(
                 requires_grad=False,
             )
         else:
-            assert tensor.shape == chunk_shape, (
-                f"rank #{torch.distributed.get_rank()} tensor {q_name} shape {tensor.shape} != {chunk_shape}"
-            )
+            assert (
+                tensor.shape == chunk_shape
+            ), f"rank #{torch.distributed.get_rank()} tensor {q_name} shape {tensor.shape} != {chunk_shape}"
             sync_tensor = torch.empty_like(tensor, device=get_device_id(), requires_grad=False)
 
         for i in range(tp_size):
@@ -456,7 +483,10 @@ def load_state_dict_to_megatron_qwen2(
                 if "lm_head.weight" in state_dict and state_dict["lm_head.weight"].shape[0] == 1:
                     _broadcast_tensor(lm_head_weight, "lm_head.weight")
                     print_rank_0("load lm_head from value_head weight")
-                elif "reward_head.weight" in state_dict and state_dict["reward_head.weight"].shape[0] == 1:
+                elif (
+                    "reward_head.weight" in state_dict
+                    and state_dict["reward_head.weight"].shape[0] == 1
+                ):
                     _broadcast_tensor(lm_head_weight, "reward_head.weight")
                     print_rank_0("load lm_head from value_head weight")
                 else:

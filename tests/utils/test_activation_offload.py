@@ -49,7 +49,9 @@ def _fsdp_activation_offloading_test(rank, world_size, rendezvous_file, strategy
         model = model.to(device="cuda")
 
     # Wrap model with FSDP
-    mixed_precision = MixedPrecision(param_dtype=torch.bfloat16, reduce_dtype=torch.float32, buffer_dtype=torch.float32)
+    mixed_precision = MixedPrecision(
+        param_dtype=torch.bfloat16, reduce_dtype=torch.float32, buffer_dtype=torch.float32
+    )
 
     if strategy == "fsdp":
         model = FSDP(
@@ -115,7 +117,9 @@ def _fsdp_activation_offloading_test(rank, world_size, rendezvous_file, strategy
 
     # Record logits after second update
     with torch.no_grad():
-        logits_without_offloading = model(input_ids=input_ids2, attention_mask=attention_mask2).logits
+        logits_without_offloading = model(
+            input_ids=input_ids2, attention_mask=attention_mask2
+        ).logits
 
     # Step 3: wrap module with activation offloading and load checkpoint
     enable_activation_offloading(model, "fsdp")
@@ -134,7 +138,9 @@ def _fsdp_activation_offloading_test(rank, world_size, rendezvous_file, strategy
         logits_with_offloading = model(input_ids=input_ids2, attention_mask=attention_mask2).logits
 
     # Step 4: Verify outputs match
-    torch.testing.assert_close(logits_without_offloading, logits_with_offloading, atol=0.0, rtol=0.0)
+    torch.testing.assert_close(
+        logits_without_offloading, logits_with_offloading, atol=0.0, rtol=0.0
+    )
     print(f"Activaiton offloading for {strategy} test passed on {world_size} GPUs!")
 
     # Cleanup

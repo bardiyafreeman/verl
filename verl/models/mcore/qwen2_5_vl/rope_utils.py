@@ -182,9 +182,21 @@ def get_rope_index(
                 time_tensor_long = time_tensor.long()
                 t_index = time_tensor_long.flatten()
 
-                h_index = torch.arange(llm_grid_h).view(1, -1, 1).expand(llm_grid_t, -1, llm_grid_w).flatten()
-                w_index = torch.arange(llm_grid_w).view(1, 1, -1).expand(llm_grid_t, llm_grid_h, -1).flatten()
-                llm_pos_ids_list.append(torch.stack([t_index, h_index, w_index]) + text_len + st_idx)
+                h_index = (
+                    torch.arange(llm_grid_h)
+                    .view(1, -1, 1)
+                    .expand(llm_grid_t, -1, llm_grid_w)
+                    .flatten()
+                )
+                w_index = (
+                    torch.arange(llm_grid_w)
+                    .view(1, 1, -1)
+                    .expand(llm_grid_t, llm_grid_h, -1)
+                    .flatten()
+                )
+                llm_pos_ids_list.append(
+                    torch.stack([t_index, h_index, w_index]) + text_len + st_idx
+                )
                 st = ed + llm_grid_t * llm_grid_h * llm_grid_w
 
             if st < len(input_tokens):
@@ -195,7 +207,9 @@ def get_rope_index(
             llm_positions = torch.cat(llm_pos_ids_list, dim=1).reshape(3, -1)
             position_ids[..., i, attention_mask[i] == 1] = llm_positions.to(position_ids.device)
             mrope_position_deltas.append(llm_positions.max() + 1 - len(total_input_ids[i]))
-        mrope_position_deltas = torch.tensor(mrope_position_deltas, device=input_ids.device).unsqueeze(1)
+        mrope_position_deltas = torch.tensor(
+            mrope_position_deltas, device=input_ids.device
+        ).unsqueeze(1)
         return position_ids, mrope_position_deltas
     else:
         if attention_mask is not None:
@@ -233,7 +247,9 @@ def apply_rotary_pos_emb_thd_absolute(
     Returns:
         Tensor: Shape [t, h, d]. The input tensor after applying RoPE.
     """
-    return _apply_rotary_pos_emb_bshd(t[:, None], freqs, rotary_interleaved=rotary_interleaved).squeeze(1)
+    return _apply_rotary_pos_emb_bshd(
+        t[:, None], freqs, rotary_interleaved=rotary_interleaved
+    ).squeeze(1)
 
 
 def apply_rotary_pos_emb_absolute(
@@ -253,7 +269,9 @@ def apply_rotary_pos_emb_absolute(
         if cu_seqlens is None:
             # NOTE: TE backends do not support mRoPE in bshd format when bs > 1
             if freqs.shape[1] > 1:
-                return _apply_rotary_pos_emb_bshd(t, freqs, rotary_interleaved=config.rotary_interleaved)
+                return _apply_rotary_pos_emb_bshd(
+                    t, freqs, rotary_interleaved=config.rotary_interleaved
+                )
             else:
                 return fused_apply_rotary_pos_emb(t, freqs)
         else:
@@ -261,6 +279,10 @@ def apply_rotary_pos_emb_absolute(
             return fused_apply_rotary_pos_emb(t[:, None], freqs).squeeze(1)
     else:
         if cu_seqlens is None:
-            return _apply_rotary_pos_emb_bshd(t, freqs, rotary_interleaved=config.rotary_interleaved)
+            return _apply_rotary_pos_emb_bshd(
+                t, freqs, rotary_interleaved=config.rotary_interleaved
+            )
         else:
-            return apply_rotary_pos_emb_thd_absolute(t, cu_seqlens, freqs, rotary_interleaved=config.rotary_interleaved)
+            return apply_rotary_pos_emb_thd_absolute(
+                t, cu_seqlens, freqs, rotary_interleaved=config.rotary_interleaved
+            )

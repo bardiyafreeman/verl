@@ -38,7 +38,9 @@ class Profiler:
         config: Configuration object containing profiling parameters
     """
 
-    def __init__(self, config: ProfilerConfig, tool_config: Optional[TorchProfilerToolConfig] = None):
+    def __init__(
+        self, config: ProfilerConfig, tool_config: Optional[TorchProfilerToolConfig] = None
+    ):
         # note : if we do not set use_profile, it will be set as None, so that all function will be skip
         if not config:
             config = ProfilerConfig(ranks=[], enable=False)
@@ -77,11 +79,13 @@ class Profiler:
             if self.config.profile_ranks is None:
                 print("[WARNING] Profile ranks is not set, default to rank 0")
                 self.config.profile_ranks = [0]
-            assert self.tool_config.step_start >= 0, "[ERROR] Profile step start must be greater than 0"
+            assert (
+                self.tool_config.step_start >= 0
+            ), "[ERROR] Profile step start must be greater than 0"
             assert self.tool_config.step_end >= 0, "[ERROR] Profile step end must be greater than 0"
-            assert self.tool_config.step_start < self.tool_config.step_end, (
-                "[ERROR] Profile step start must be less than step end"
-            )
+            assert (
+                self.tool_config.step_start < self.tool_config.step_end
+            ), "[ERROR] Profile step start must be less than step end"
 
     def check(self):
         return self.prof is not None and self.enable

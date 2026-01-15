@@ -46,7 +46,11 @@ MAX_TEST_CASES = os.environ.get("MAX_TEST_CASES", 5)
 
 
 def run_torch_entropy(
-    hidden: torch.Tensor, weight: torch.Tensor, labels: torch.Tensor, temperature: float, reduction="none"
+    hidden: torch.Tensor,
+    weight: torch.Tensor,
+    labels: torch.Tensor,
+    temperature: float,
+    reduction="none",
 ) -> list[torch.Tensor]:
     hidden = hidden.squeeze(0).to(torch.float32)
     weight = weight.transpose(0, 1).to(torch.float32)
@@ -56,7 +60,9 @@ def run_torch_entropy(
     entropy_a = torch.logsumexp(logits, dim=-1)  # [num_tokens]
     entropy_b = torch.sum(pd * logits, dim=-1)  # [num_tokens]
     entropy = entropy_a - entropy_b
-    logprobs = torch.nn.functional.cross_entropy(logits, labels.squeeze(0), reduction=reduction)  # [num_tokens]
+    logprobs = torch.nn.functional.cross_entropy(
+        logits, labels.squeeze(0), reduction=reduction
+    )  # [num_tokens]
     logprobs = torch.neg(logprobs)
     return logprobs, entropy
 
@@ -144,7 +150,11 @@ class TestLinearCrossEntropy:
 
     def generate_forward_inputs(self):
         hidden = (
-            torch.empty((self.batch_size, self.num_tokens, self.hidden_size), dtype=self.dtype, device="cuda")
+            torch.empty(
+                (self.batch_size, self.num_tokens, self.hidden_size),
+                dtype=self.dtype,
+                device="cuda",
+            )
             .uniform_(-0.5, 0.5)
             .requires_grad_()
         )
@@ -153,12 +163,18 @@ class TestLinearCrossEntropy:
             .uniform_(-0.5, 0.5)
             .requires_grad_()
         )
-        labels = torch.randint(0, self.vocab_size, (self.batch_size, self.num_tokens), device="cuda")
+        labels = torch.randint(
+            0, self.vocab_size, (self.batch_size, self.num_tokens), device="cuda"
+        )
         return hidden, weight, labels
 
     def generate_backward_inputs(self):
-        g_entropy = torch.empty((self.num_tokens,), dtype=self.dtype, device="cuda").uniform_(-0.5, 0.5)
-        g_logprobs = torch.empty((self.num_tokens,), dtype=self.dtype, device="cuda").uniform_(-1, 1)
+        g_entropy = torch.empty((self.num_tokens,), dtype=self.dtype, device="cuda").uniform_(
+            -0.5, 0.5
+        )
+        g_logprobs = torch.empty((self.num_tokens,), dtype=self.dtype, device="cuda").uniform_(
+            -1, 1
+        )
         return g_entropy, g_logprobs
 
     def verify_correctness(self, iterations=5):
@@ -182,13 +198,17 @@ class TestLinearCrossEntropy:
             hidden, weight, labels = self.generate_forward_inputs()
 
             start_event.record()
-            (torch_logprobs, torch_entropy) = run_torch_entropy(hidden, weight, labels, self.temperature)
+            (torch_logprobs, torch_entropy) = run_torch_entropy(
+                hidden, weight, labels, self.temperature
+            )
             end_event.record()
             torch.cuda.synchronize()
             torch_forward_latency.append(start_event.elapsed_time(end_event))
 
             start_event.record()
-            (verl_logprobs, verl_entropy) = run_verl_original_entropy(hidden, weight, labels, self.temperature)
+            (verl_logprobs, verl_entropy) = run_verl_original_entropy(
+                hidden, weight, labels, self.temperature
+            )
             end_event.record()
             torch.cuda.synchronize()
             verl_forward_latency.append(start_event.elapsed_time(end_event))
@@ -202,7 +222,9 @@ class TestLinearCrossEntropy:
             verl_fused_forward_latency.append(start_event.elapsed_time(end_event))
 
             start_event.record()
-            (kernel_logprobs, kernel_entropy) = linear_cross_entropy(hidden, weight, labels, self.temperature)
+            (kernel_logprobs, kernel_entropy) = linear_cross_entropy(
+                hidden, weight, labels, self.temperature
+            )
             end_event.record()
             torch.cuda.synchronize()
             kernel_forward_latency.append(start_event.elapsed_time(end_event))
@@ -227,7 +249,10 @@ class TestLinearCrossEntropy:
 
             start_event.record()
             (d_torch_hidden, d_torch_weight) = torch.autograd.grad(
-                (torch_entropy, torch_logprobs), (hidden, weight), (g_entropy, g_logprobs), retain_graph=False
+                (torch_entropy, torch_logprobs),
+                (hidden, weight),
+                (g_entropy, g_logprobs),
+                retain_graph=False,
             )
             end_event.record()
             torch.cuda.synchronize()
@@ -235,7 +260,10 @@ class TestLinearCrossEntropy:
 
             start_event.record()
             (d_verl_hidden, d_verl_weight) = torch.autograd.grad(
-                (verl_entropy, verl_logprobs), (hidden, weight), (g_entropy, g_logprobs), retain_graph=False
+                (verl_entropy, verl_logprobs),
+                (hidden, weight),
+                (g_entropy, g_logprobs),
+                retain_graph=False,
             )
             end_event.record()
             torch.cuda.synchronize()
@@ -243,7 +271,10 @@ class TestLinearCrossEntropy:
 
             start_event.record()
             (d_verl_fused_hidden, d_verl_fused_weight) = torch.autograd.grad(
-                (verl_fused_entropy, verl_fused_logprobs), (hidden, weight), (g_entropy, g_logprobs), retain_graph=False
+                (verl_fused_entropy, verl_fused_logprobs),
+                (hidden, weight),
+                (g_entropy, g_logprobs),
+                retain_graph=False,
             )
             end_event.record()
             torch.cuda.synchronize()
@@ -251,7 +282,10 @@ class TestLinearCrossEntropy:
 
             start_event.record()
             (d_kernel_hidden, d_kernel_weight) = torch.autograd.grad(
-                (kernel_entropy, kernel_logprobs), (hidden, weight), (g_entropy, g_logprobs), retain_graph=False
+                (kernel_entropy, kernel_logprobs),
+                (hidden, weight),
+                (g_entropy, g_logprobs),
+                retain_graph=False,
             )
             end_event.record()
             torch.cuda.synchronize()
@@ -339,7 +373,9 @@ class TestLinearCrossEntropy:
         )
         torch.cuda.synchronize()
         torch_backward_max_memory = torch.cuda.max_memory_allocated() / 1024 / 1024
-        print(f"[INFO]: {method_name} Backward pass peak memory: {torch_backward_max_memory:.2f} MB")
+        print(
+            f"[INFO]: {method_name} Backward pass peak memory: {torch_backward_max_memory:.2f} MB"
+        )
 
     def check_storage_all(self):
         self.check_storage("Torch", run_torch_entropy)

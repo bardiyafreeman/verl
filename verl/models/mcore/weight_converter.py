@@ -32,7 +32,9 @@ class McoreToHFWeightConverterBase:
 
 
 class McoreToHFWeightConverterDense(McoreToHFWeightConverterBase):
-    def _convert_attention_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_attention_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         # 'decoder.layers.0.self_attention.linear_proj.weight'
         # 'decoder.layers.0.self_attention.linear_qkv.layer_norm_weight'
         # 'decoder.layers.0.self_attention.linear_qkv.weight'
@@ -62,7 +64,9 @@ class McoreToHFWeightConverterDense(McoreToHFWeightConverterBase):
             raise NotImplementedError(f"Unsupported parameter name: {name}")
         return convert_names, params
 
-    def _convert_mlp_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_mlp_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         # 'decoder.layers.0.mlp.linear_fc1.layer_norm_weight'
         # 'decoder.layers.0.mlp.linear_fc1.weight'
         # 'decoder.layers.0.mlp.linear_fc2.weight'
@@ -83,7 +87,9 @@ class McoreToHFWeightConverterDense(McoreToHFWeightConverterBase):
             raise NotImplementedError(f"Unsupported parameter name: {name}")
         return convert_names, params
 
-    def convert_param(self, name: str, params_one_group: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def convert_param(
+        self, name: str, params_one_group: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         direct_name_mapping = {
             "embedding.word_embeddings.weight": "model.embed_tokens.weight",
             "decoder.final_layernorm.weight": "model.norm.weight",
@@ -101,7 +107,9 @@ class McoreToHFWeightConverterDense(McoreToHFWeightConverterBase):
 
 
 class McoreToHFWeightConverterQwen2Moe(McoreToHFWeightConverterDense):
-    def _convert_mlp_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_mlp_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         # 'decoder.layers.0.pre_mlp_layernorm.weight',
         # 'decoder.layers.0.mlp.router.weight',
         # 'decoder.layers.0.mlp.shared_experts.gate_weight',
@@ -135,12 +143,18 @@ class McoreToHFWeightConverterQwen2Moe(McoreToHFWeightConverterDense):
             assert len(params) == 1
         elif "mlp.experts.linear_fc1" in name:  # split gate_proj and up_proj
             expert_id = name.split("weight")[-1]
-            convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.gate_proj.weight")
-            convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.up_proj.weight")
+            convert_names.append(
+                f"model.layers.{layer_number}.mlp.experts.{expert_id}.gate_proj.weight"
+            )
+            convert_names.append(
+                f"model.layers.{layer_number}.mlp.experts.{expert_id}.up_proj.weight"
+            )
             assert len(params) == 2
         elif "mlp.experts.linear_fc2" in name:
             expert_id = name.split("weight")[-1]
-            convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.down_proj.weight")
+            convert_names.append(
+                f"model.layers.{layer_number}.mlp.experts.{expert_id}.down_proj.weight"
+            )
             assert len(params) == 1
         else:
             raise NotImplementedError(f"Unsupported parameter name: {name}")
@@ -148,7 +162,9 @@ class McoreToHFWeightConverterQwen2Moe(McoreToHFWeightConverterDense):
 
 
 class McoreToHFWeightConverterQwen2_5_VL(McoreToHFWeightConverterDense):
-    def convert_param(self, name: str, params_one_group: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def convert_param(
+        self, name: str, params_one_group: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         direct_name_mapping = {
             "language_model.embedding.word_embeddings.weight": "model.embed_tokens.weight",
             "language_model.decoder.final_layernorm.weight": "model.norm.weight",
@@ -170,7 +186,9 @@ class McoreToHFWeightConverterQwen2_5_VL(McoreToHFWeightConverterDense):
         else:
             raise NotImplementedError(f"Unsupported parameter name: {name}")
 
-    def _convert_attention_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_attention_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         model_type, _, _, layer_number = name.split(".")[:4]
 
         convert_names = []
@@ -222,7 +240,9 @@ class McoreToHFWeightConverterQwen2_5_VL(McoreToHFWeightConverterDense):
             raise NotImplementedError(f"Unsupported model type: {model_type}")
         return convert_names, params
 
-    def _convert_mlp_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_mlp_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         model_type, _, _, layer_number = name.split(".")[:4]
 
         convert_names = []
@@ -267,7 +287,9 @@ class McoreToHFWeightConverterQwen2_5_VL(McoreToHFWeightConverterDense):
 
 
 class McoreToHFWeightConverterDpskv3(McoreToHFWeightConverterBase):
-    def _convert_attention_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_attention_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         # mcore
         # 'decoder.layers.0.input_layernorm.weight'
         # 'decoder.layers.0.self_attention.linear_proj.weight'
@@ -303,10 +325,14 @@ class McoreToHFWeightConverterDpskv3(McoreToHFWeightConverterBase):
         convert_names = []
         layer_number = name.split(".")[2]
         name_after_layer = name.split(f".{layer_number}.")[1]
-        convert_names.append(f"model.layers.{layer_number}.{name_map_after_layer[name_after_layer]}")
+        convert_names.append(
+            f"model.layers.{layer_number}.{name_map_after_layer[name_after_layer]}"
+        )
         return convert_names, params
 
-    def _convert_mlp_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_mlp_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         # mcore dense
         # 'decoder.layers.0.mlp.linear_fc1.layer_norm_weight'
         # 'decoder.layers.0.mlp.linear_fc2.weight'
@@ -367,19 +393,27 @@ class McoreToHFWeightConverterDpskv3(McoreToHFWeightConverterBase):
         else:
             if "mlp.experts.linear_fc1.weight" in name:
                 expert_id = name.split("weight")[-1]
-                convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.gate_proj.weight")
-                convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.up_proj.weight")
+                convert_names.append(
+                    f"model.layers.{layer_number}.mlp.experts.{expert_id}.gate_proj.weight"
+                )
+                convert_names.append(
+                    f"model.layers.{layer_number}.mlp.experts.{expert_id}.up_proj.weight"
+                )
                 assert len(params) == 2
             elif "mlp.experts.linear_fc2.weight" in name:
                 expert_id = name.split("weight")[-1]
-                convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.down_proj.weight")
+                convert_names.append(
+                    f"model.layers.{layer_number}.mlp.experts.{expert_id}.down_proj.weight"
+                )
                 assert len(params) == 1
             else:
                 raise NotImplementedError(f"Unsupported parameter name: {name}")
 
         return convert_names, params
 
-    def _convert_mtp_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_mtp_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         assert self.mcore_config.mtp_num_layers == 1, "only support one mtp layer for now"
         assert self.mcore_config.num_layers == 61, "only support 61 layers for now"
         direct_name_mapping = {
@@ -401,7 +435,9 @@ class McoreToHFWeightConverterDpskv3(McoreToHFWeightConverterBase):
             raise NotImplementedError(f"Unsupported parameter name: {name}")
         return convert_names, params
 
-    def convert_param(self, name: str, params_one_group: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def convert_param(
+        self, name: str, params_one_group: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         direct_name_mapping = {
             "embedding.word_embeddings.weight": "model.embed_tokens.weight",
             "decoder.final_layernorm.weight": "model.norm.weight",
@@ -420,7 +456,9 @@ class McoreToHFWeightConverterDpskv3(McoreToHFWeightConverterBase):
 
 
 class McoreToHFWeightConverterMixtral(McoreToHFWeightConverterDense):
-    def _convert_mlp_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_mlp_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         # decoder.layers.0.mlp.router.weight
         # decoder.layers.0.mlp.experts.linear_fc1.weight0 - weight7
         # decoder.layers.0.mlp.experts.linear_fc2.weight0 - weight7
@@ -433,18 +471,26 @@ class McoreToHFWeightConverterMixtral(McoreToHFWeightConverterDense):
             convert_names.append(f"model.layers.{layer_number}.block_sparse_moe.gate.weight")
         elif "mlp.experts.linear_fc1.weight" in name:
             expert_id = name.split("weight")[-1]
-            convert_names.append(f"model.layers.{layer_number}.block_sparse_moe.experts.{expert_id}.w1.weight")
-            convert_names.append(f"model.layers.{layer_number}.block_sparse_moe.experts.{expert_id}.w3.weight")
+            convert_names.append(
+                f"model.layers.{layer_number}.block_sparse_moe.experts.{expert_id}.w1.weight"
+            )
+            convert_names.append(
+                f"model.layers.{layer_number}.block_sparse_moe.experts.{expert_id}.w3.weight"
+            )
         elif "mlp.experts.linear_fc2.weight" in name:
             expert_id = name.split("weight")[-1]
-            convert_names.append(f"model.layers.{layer_number}.block_sparse_moe.experts.{expert_id}.w2.weight")
+            convert_names.append(
+                f"model.layers.{layer_number}.block_sparse_moe.experts.{expert_id}.w2.weight"
+            )
         else:
             raise NotImplementedError(f"Unsupported parameter name: {name}")
         return convert_names, params
 
 
 class McoreToHFWeightConverterQwen3Moe(McoreToHFWeightConverterDense):
-    def _convert_mlp_param(self, name: str, params: list[torch.Tensor]) -> tuple[list[str], list[torch.Tensor]]:
+    def _convert_mlp_param(
+        self, name: str, params: list[torch.Tensor]
+    ) -> tuple[list[str], list[torch.Tensor]]:
         # qwen3 moe no share expert
 
         # 'decoder.layers.0.pre_mlp_layernorm.weight',
@@ -467,12 +513,18 @@ class McoreToHFWeightConverterQwen3Moe(McoreToHFWeightConverterDense):
             assert len(params) == 1
         elif "mlp.experts.linear_fc1" in name:  # split gate_proj and up_proj
             expert_id = name.split("weight")[-1]
-            convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.gate_proj.weight")
-            convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.up_proj.weight")
+            convert_names.append(
+                f"model.layers.{layer_number}.mlp.experts.{expert_id}.gate_proj.weight"
+            )
+            convert_names.append(
+                f"model.layers.{layer_number}.mlp.experts.{expert_id}.up_proj.weight"
+            )
             assert len(params) == 2
         elif "mlp.experts.linear_fc2" in name:
             expert_id = name.split("weight")[-1]
-            convert_names.append(f"model.layers.{layer_number}.mlp.experts.{expert_id}.down_proj.weight")
+            convert_names.append(
+                f"model.layers.{layer_number}.mlp.experts.{expert_id}.down_proj.weight"
+            )
             assert len(params) == 1
         else:
             raise NotImplementedError(f"Unsupported parameter name: {name}")

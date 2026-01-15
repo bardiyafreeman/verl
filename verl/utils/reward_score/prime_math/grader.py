@@ -203,7 +203,9 @@ def math_equal(
             prediction = is_digit(prediction)[1]
             reference = is_digit(reference)[1]
             # number questions
-            gt_result = [reference / 100, reference, reference * 100] if include_percentage else [reference]
+            gt_result = (
+                [reference / 100, reference, reference * 100] if include_percentage else [reference]
+            )
             for item in gt_result:
                 try:
                     if isclose(item, prediction, rel_tol=tolerance):
@@ -225,7 +227,9 @@ def math_equal(
     prediction = format_intervals(prediction)
 
     pred_str, ref_str = prediction, reference
-    if (prediction.startswith("[") and prediction.endswith("]") and not reference.startswith("(")) or (
+    if (
+        prediction.startswith("[") and prediction.endswith("]") and not reference.startswith("(")
+    ) or (
         prediction.startswith("(") and prediction.endswith(")") and not reference.startswith("[")
     ):
         pred_str = pred_str.strip("[]()")
@@ -307,7 +311,9 @@ def math_equal(
                     .rstrip("\end{pmatrix}")
                 )  # noqa: B005
                 ref_matrix_items = ref_matrix_items.split("\\")
-                ref_matrix_items = [row.split("&") if "&" in row else row for row in ref_matrix_items]
+                ref_matrix_items = [
+                    row.split("&") if "&" in row else row for row in ref_matrix_items
+                ]
                 if len(pred_matrix) == len(ref_matrix_items) and all(
                     [
                         math_equal(pred, ref, include_percentage, tolerance)

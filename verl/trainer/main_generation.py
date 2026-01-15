@@ -79,8 +79,12 @@ def main_task(config):
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    ray_cls_with_init = RayClassWithInitArgs(cls=ray.remote(ActorRolloutRefWorker), config=config, role="rollout")
-    resource_pool = RayResourcePool(process_on_nodes=[config.trainer.n_gpus_per_node] * config.trainer.nnodes)
+    ray_cls_with_init = RayClassWithInitArgs(
+        cls=ray.remote(ActorRolloutRefWorker), config=config, role="rollout"
+    )
+    resource_pool = RayResourcePool(
+        process_on_nodes=[config.trainer.n_gpus_per_node] * config.trainer.nnodes
+    )
     wg = RayWorkerGroup(
         resource_pool=resource_pool,
         ray_cls_with_init=ray_cls_with_init,
@@ -96,7 +100,9 @@ def main_task(config):
 
     for batch_idx in range(num_batch):
         print(f"[{batch_idx + 1}/{num_batch}] Start to process.")
-        batch_chat_lst = chat_lst[batch_idx * config_batch_size : (batch_idx + 1) * config_batch_size]
+        batch_chat_lst = chat_lst[
+            batch_idx * config_batch_size : (batch_idx + 1) * config_batch_size
+        ]
         inputs = tokenizer.apply_chat_template(
             batch_chat_lst,
             add_generation_prompt=True,
@@ -111,7 +117,11 @@ def main_task(config):
         input_ids = inputs["input_ids"]
         attention_mask = inputs["attention_mask"]
         position_ids = compute_position_id_with_mask(attention_mask)
-        batch_dict = {"input_ids": input_ids, "attention_mask": attention_mask, "position_ids": position_ids}
+        batch_dict = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+            "position_ids": position_ids,
+        }
 
         data = DataProto.from_dict(batch_dict)
         data_padded, pad_size = pad_dataproto_to_divisor(data, wg.world_size)

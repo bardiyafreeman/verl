@@ -44,7 +44,10 @@ from tqdm import tqdm
 from transformers import AutoConfig, AutoModelForCausalLM, PreTrainedModel
 
 import verl.utils.hdfs_io as hdfs_io
-from verl.utils.checkpoint.checkpoint_manager import find_latest_ckpt_path, get_checkpoint_tracker_filename
+from verl.utils.checkpoint.checkpoint_manager import (
+    find_latest_ckpt_path,
+    get_checkpoint_tracker_filename,
+)
 from verl.utils.checkpoint.fsdp_checkpoint_manager import FSDPCheckpointManager
 from verl.utils.dataset import SFTDataset
 from verl.utils.dataset.multiturn_sft_dataset import MultiTurnSFTDataset
@@ -65,7 +68,10 @@ from verl.utils.logger import log_with_rank
 from verl.utils.profiler import log_gpu_memory_usage
 from verl.utils.py_functional import convert_to_regular_types
 from verl.utils.torch_dtypes import PrecisionType
-from verl.utils.torch_functional import get_cosine_schedule_with_warmup, get_wsd_schedule_with_warmup
+from verl.utils.torch_functional import (
+    get_cosine_schedule_with_warmup,
+    get_wsd_schedule_with_warmup,
+)
 from verl.utils.tracking import Tracking
 from verl.utils.ulysses import (
     gather_outputs_and_unpad,
@@ -77,7 +83,12 @@ from verl.workers.sharding_manager.fsdp_ulysses import FSDPUlyssesShardingManage
 if is_cuda_available:
     from flash_attn.bert_padding import index_first_axis, pad_input, rearrange, unpad_input
 elif is_npu_available:
-    from transformers.integrations.npu_flash_attention import index_first_axis, pad_input, rearrange, unpad_input
+    from transformers.integrations.npu_flash_attention import (
+        index_first_axis,
+        pad_input,
+        rearrange,
+        unpad_input,
+    )
 
 logger = logging.getLogger(__file__)
 logger.setLevel(os.getenv("VERL_SFT_LOGGING_LEVEL", "WARN"))
@@ -112,7 +123,9 @@ class FSDPSFTTrainer:
         self._normalize_config_bsz()
 
         # Set sequence parallel size
-        self.config.ulysses_sequence_parallel_size = getattr(self.config, "ulysses_sequence_parallel_size", 1)
+        self.config.ulysses_sequence_parallel_size = getattr(
+            self.config, "ulysses_sequence_parallel_size", 1
+        )
         self.use_remove_padding = getattr(self.config, "use_remove_padding", False)
         if self.device_mesh.get_rank() == 0:
             print(f"Using sequence parallel size: {self.config.ulysses_sequence_parallel_size}")
@@ -136,13 +149,17 @@ class FSDPSFTTrainer:
         self.device_name = self.config.trainer.device
 
     def _normalize_config_bsz(self):
-        dp_size = self.device_mesh.size(0) if not self.ulysses_device_mesh else self.ulysses_device_mesh.size(0)
+        dp_size = (
+            self.device_mesh.size(0)
+            if not self.ulysses_device_mesh
+            else self.ulysses_device_mesh.size(0)
+        )
         if self.device_mesh.get_rank() == 0:
             print(f"Normalize batch size by dp {dp_size}")
 
-        assert self.config.data.train_batch_size % dp_size == 0, (
-            f"Global batch size {self.config.data.train_batch_size} is not divisible by dp size {dp_size}"
-        )
+        assert (
+            self.config.data.train_batch_size % dp_size == 0
+        ), f"Global batch size {self.config.data.train_batch_size} is not divisible by dp size {dp_size}"
 
         self.config.data.train_batch_size //= dp_size
 
@@ -223,7 +240,9 @@ class FSDPSFTTrainer:
                 self.model_config.max_position_embeddings, self.config.data.max_length
             )
         if self.config.ulysses_sequence_parallel_size > 1:
-            assert self.use_remove_padding, "Sequence parallel is only supported when remove_padding is enabled"
+            assert (
+                self.use_remove_padding
+            ), "Sequence parallel is only supported when remove_padding is enabled"
 
         # This may be very large
         init_context = get_init_weight_context_manager(
@@ -242,7 +261,9 @@ class FSDPSFTTrainer:
             if self.use_remove_padding or self.config.ulysses_sequence_parallel_size > 1:
                 from verl.models.transformers.monkey_patch import apply_monkey_patch
 
-                apply_monkey_patch(model=self.model, ulysses_sp_size=self.config.ulysses_sequence_parallel_size)
+                apply_monkey_patch(
+                    model=self.model, ulysses_sp_size=self.config.ulysses_sequence_parallel_size
+                )
 
             # Apply Liger kernel if use_liger is enabled
             if self.config.model.get("use_liger", False):
@@ -264,7 +285,9 @@ class FSDPSFTTrainer:
                 self.model = self.model.to(torch_dtype)
 
         if self.config.model.enable_gradient_checkpointing:
-            self.model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+            self.model.gradient_checkpointing_enable(
+                gradient_checkpointing_kwargs={"use_reentrant": False}
+            )
 
         log_gpu_memory_usage("After model allocation", logger=logger)
 
@@ -301,7 +324,9 @@ class FSDPSFTTrainer:
                 forward_prefetch=False,
             )
         elif fsdp_strategy == "fsdp2":
-            assert CPUOffloadPolicy is not None, "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
+            assert (
+                CPUOffloadPolicy is not None
+            ), "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
             mp_policy = MixedPrecisionPolicy(
                 param_dtype=torch.bfloat16, reduce_dtype=torch.float32, cast_forward_inputs=True
             )
@@ -341,13 +366,20 @@ class FSDPSFTTrainer:
 
         num_warmup_steps = int(self.total_steps * self.config.optim.warmup_steps_ratio)
 
-        if not hasattr(self.config.optim, "lr_scheduler") or self.config.optim.lr_scheduler == "cosine":
+        if (
+            not hasattr(self.config.optim, "lr_scheduler")
+            or self.config.optim.lr_scheduler == "cosine"
+        ):
             self.lr_scheduler = get_cosine_schedule_with_warmup(
-                optimizer=self.optimizer, num_warmup_steps=num_warmup_steps, num_training_steps=self.total_steps
+                optimizer=self.optimizer,
+                num_warmup_steps=num_warmup_steps,
+                num_training_steps=self.total_steps,
             )
         elif self.config.optim.lr_scheduler == "wsd":
             self.lr_scheduler = get_wsd_schedule_with_warmup(
-                optimizer=self.optimizer, num_warmup_steps=num_warmup_steps, num_training_steps=self.total_steps
+                optimizer=self.optimizer,
+                num_warmup_steps=num_warmup_steps,
+                num_training_steps=self.total_steps,
             )
         else:
             raise ValueError(f"Unknown lr scheduler: {self.config.optim.lr_scheduler}")
@@ -370,7 +402,10 @@ class FSDPSFTTrainer:
                 # Standard forward pass without sequence parallel
                 labels = input_ids[:, 1:].contiguous()
                 output = self.fsdp_model(
-                    input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids, use_cache=False
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    position_ids=position_ids,
+                    use_cache=False,
                 )
                 logits = output.logits
 
@@ -403,15 +438,23 @@ class FSDPSFTTrainer:
                 ).transpose(0, 1)
 
                 # Pad and slice inputs for sequence parallelism
-                input_ids_rmpad_sliced, position_ids_rmpad_padded, pad_size = ulysses_pad_and_slice_inputs(
-                    input_ids_rmpad, position_ids_rmpad, sp_size=get_ulysses_sequence_parallel_world_size()
+                input_ids_rmpad_sliced, position_ids_rmpad_padded, pad_size = (
+                    ulysses_pad_and_slice_inputs(
+                        input_ids_rmpad,
+                        position_ids_rmpad,
+                        sp_size=get_ulysses_sequence_parallel_world_size(),
+                    )
                 )
                 # For computing loss
-                input_ids_rmpad_rolled = torch.roll(input_ids_rmpad, shifts=-1, dims=1)  # (1, total_nnz)
+                input_ids_rmpad_rolled = torch.roll(
+                    input_ids_rmpad, shifts=-1, dims=1
+                )  # (1, total_nnz)
                 input_ids_rmpad_rolled, _, _ = ulysses_pad_and_slice_inputs(
                     input_ids_rmpad_rolled, None, get_ulysses_sequence_parallel_world_size()
                 )
-                input_ids_rmpad_rolled = input_ids_rmpad_rolled.squeeze(0)  # ((total_nnz / sp) + pad)
+                input_ids_rmpad_rolled = input_ids_rmpad_rolled.squeeze(
+                    0
+                )  # ((total_nnz / sp) + pad)
 
                 # Forward pass
                 output = self.fsdp_model(
@@ -426,11 +469,16 @@ class FSDPSFTTrainer:
                 input_ids_rmpad_rolled = input_ids_rmpad_rolled.to(logits_rmpad.device)
                 loss = loss_fct(logits_rmpad, input_ids_rmpad_rolled)
                 # Gather and unpad for sequence parallelism
-                loss = gather_outputs_and_unpad(loss, gather_dim=0, unpad_dim=0, padding_size=pad_size)
+                loss = gather_outputs_and_unpad(
+                    loss, gather_dim=0, unpad_dim=0, padding_size=pad_size
+                )
 
                 # This is the loss collected from all ulysses ranks
                 full_loss = pad_input(
-                    hidden_states=loss.unsqueeze(-1), indices=indices, batch=batch_size, seqlen=seqlen
+                    hidden_states=loss.unsqueeze(-1),
+                    indices=indices,
+                    batch=batch_size,
+                    seqlen=seqlen,
                 )
                 full_loss = full_loss.squeeze(-1)[:, :-1]  # Remove last token's loss
                 full_loss = full_loss.reshape(-1)
@@ -441,7 +489,11 @@ class FSDPSFTTrainer:
 
             if self.config.data.balance_dp_token:
                 torch.distributed.all_reduce(valid_token_this_rank)
-                dp_size = self.ulysses_device_mesh.size("dp") if use_sp else torch.distributed.get_world_size()
+                dp_size = (
+                    self.ulysses_device_mesh.size("dp")
+                    if use_sp
+                    else torch.distributed.get_world_size()
+                )
             else:
                 dp_size = 1
 
@@ -472,7 +524,9 @@ class FSDPSFTTrainer:
         if self.config.model.strategy == "fsdp":
             grad_norm = self.fsdp_model.clip_grad_norm_(max_norm=self.config.optim.clip_grad)
         elif self.config.model.strategy == "fsdp2":
-            grad_norm = fsdp2_clip_grad_norm_(self.fsdp_model.parameters(), max_norm=self.config.optim.clip_grad)
+            grad_norm = fsdp2_clip_grad_norm_(
+                self.fsdp_model.parameters(), max_norm=self.config.optim.clip_grad
+            )
         else:
             raise NotImplementedError(f"not implement {self.config.model.strategy}")
 
@@ -527,7 +581,9 @@ class FSDPSFTTrainer:
         from verl.utils.fs import local_mkdir_safe
 
         # Determine checkpoint path
-        local_global_step_folder = os.path.join(self.config.trainer.default_local_dir, f"global_step_{step}")
+        local_global_step_folder = os.path.join(
+            self.config.trainer.default_local_dir, f"global_step_{step}"
+        )
 
         if self.device_mesh.get_rank() == 0:
             print(f"Saving checkpoint to: {local_global_step_folder}")
@@ -559,9 +615,15 @@ class FSDPSFTTrainer:
             print(f"Updated checkpoint tracker: {tracker_file}")
 
         # Copy to HDFS if configured
-        if self.device_mesh.get_rank() == 0 and getattr(self.config.trainer, "default_hdfs_dir", None):
+        if self.device_mesh.get_rank() == 0 and getattr(
+            self.config.trainer, "default_hdfs_dir", None
+        ):
             hdfs_io.makedirs(self.config.trainer.default_hdfs_dir, exist_ok=True)
-            hdfs_io.copy(src=local_global_step_folder, dst=self.config.trainer.default_hdfs_dir, dirs_exist_ok=True)
+            hdfs_io.copy(
+                src=local_global_step_folder,
+                dst=self.config.trainer.default_hdfs_dir,
+                dirs_exist_ok=True,
+            )
 
         torch.distributed.barrier()
 
@@ -632,7 +694,9 @@ class FSDPSFTTrainer:
 
         if os.path.exists(dataloader_path):
             # Use StatefulDataLoader's built-in state dict functionality
-            dataloader_state_dict = torch.load(dataloader_path, map_location="cpu", weights_only=False)
+            dataloader_state_dict = torch.load(
+                dataloader_path, map_location="cpu", weights_only=False
+            )
             self.train_dataloader.load_state_dict(dataloader_state_dict)
 
             log_with_rank(
@@ -660,21 +724,27 @@ class FSDPSFTTrainer:
             return None
         elif resume_mode == "auto":
             if resume_from_path is not None:
-                assert os.path.exists(resume_from_path), (
-                    "resume_from_path must be null or an existing path when resume_mode is 'auto'"
-                )
-                assert "global_step_" in resume_from_path, "resume_from_path must specify the global_steps"
+                assert os.path.exists(
+                    resume_from_path
+                ), "resume_from_path must be null or an existing path when resume_mode is 'auto'"
+                assert (
+                    "global_step_" in resume_from_path
+                ), "resume_from_path must specify the global_steps"
                 return resume_from_path
             # Try to find the latest checkpoint in the default directory
             return self._find_latest_checkpoint()
         elif resume_mode == "resume_path":
-            assert os.path.exists(resume_from_path), (
-                "resume_from_path must be an existing path when resume_mode is 'resume_path'"
-            )
-            assert "global_step_" in resume_from_path, "resume_from_path must specify the global_steps"
+            assert os.path.exists(
+                resume_from_path
+            ), "resume_from_path must be an existing path when resume_mode is 'resume_path'"
+            assert (
+                "global_step_" in resume_from_path
+            ), "resume_from_path must specify the global_steps"
             return resume_from_path
         else:
-            raise ValueError(f"Invalid resume_mode: {resume_mode}. Must be 'auto', 'disable', or 'resume_path'")
+            raise ValueError(
+                f"Invalid resume_mode: {resume_mode}. Must be 'auto', 'disable', or 'resume_path'"
+            )
 
     def _find_latest_checkpoint(self):
         """Find the latest checkpoint in the default local directory"""
@@ -747,7 +817,9 @@ class FSDPSFTTrainer:
                 )
             ):
                 global_step += 1
-                data = TensorDict(data, batch_size=self.config.data.train_batch_size).to(self.device_name)
+                data = TensorDict(data, batch_size=self.config.data.train_batch_size).to(
+                    self.device_name
+                )
                 metric = self.training_step(data)
                 train_time += metric["train/time(s)"]
                 if rank == 0:
@@ -762,9 +834,9 @@ class FSDPSFTTrainer:
                     # Perform validation
                     val_losses = []
                     for val_data in self.val_dataloader:
-                        val_data = TensorDict(val_data, batch_size=self.config.data.micro_batch_size_per_gpu).to(
-                            self.device_name
-                        )
+                        val_data = TensorDict(
+                            val_data, batch_size=self.config.data.micro_batch_size_per_gpu
+                        ).to(self.device_name)
                         val_loss = self.validation_step(val_data)
                         val_losses.append(val_loss)
                     if rank == 0:
@@ -788,7 +860,9 @@ def run_sft(config):
     device_name = get_device_name()
     local_rank, rank, world_size = initialize_global_process_group()
 
-    device_mesh = init_device_mesh(device_type=device_name, mesh_shape=(world_size,), mesh_dim_names=("fsdp",))
+    device_mesh = init_device_mesh(
+        device_type=device_name, mesh_shape=(world_size,), mesh_dim_names=("fsdp",)
+    )
     dp_size = world_size // config.ulysses_sequence_parallel_size
     ulysses_device_mesh = init_device_mesh(
         device_type=device_name,

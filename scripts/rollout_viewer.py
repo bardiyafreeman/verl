@@ -45,7 +45,9 @@ def check_textual_version():
     from packaging.version import Version
 
     if Version(textual.__version__) != Version("0.52.1"):
-        raise ImportError(f"Textual version {textual.__version__} is not supported, please pip install textual==0.52.1")
+        raise ImportError(
+            f"Textual version {textual.__version__} is not supported, please pip install textual==0.52.1"
+        )
 
 
 check_textual_version()
@@ -261,7 +263,9 @@ class JsonLineViewer(App):
 
         if self.data:
             self.step_select.set_options([(f"step: {i + 1}", i) for i in range(self.step_num)])
-            self.sample_select.set_options([(f"sample: {i + 1}", i) for i in range(self.sample_num)])
+            self.sample_select.set_options(
+                [(f"sample: {i + 1}", i) for i in range(self.sample_num)]
+            )
             self.step_select.focus()
             await self.update_content()
 
@@ -299,7 +303,9 @@ class JsonLineViewer(App):
             self._update_fields_select(content_dict_full.keys())
 
             # Apply field selection filter (only show selected fields)
-            content_dict = {k: v for k, v in content_dict_full.items() if k in self.fields_select.selected}
+            content_dict = {
+                k: v for k, v in content_dict_full.items() if k in self.fields_select.selected
+            }
             if self.render_table:
                 content = Table("key", "value", show_lines=True)
                 for k in content_dict:
@@ -317,7 +323,9 @@ class JsonLineViewer(App):
                     text.append(highlight_keyword(s, search_keyword))
                 content = self.highlighter(text)
         except KeyError:
-            content = f"Loading data asynchronously, progress: {len(self.data)}/{self.step_num} step"
+            content = (
+                f"Loading data asynchronously, progress: {len(self.data)}/{self.step_num} step"
+            )
 
         except Exception:
             content = self.highlighter(traceback.format_exc())
@@ -361,7 +369,9 @@ class JsonLineViewer(App):
                 break
 
         if not found:
-            self.search_status.update(Text(f"request_id '{req_id_raw}' not found", style="bold red"))
+            self.search_status.update(
+                Text(f"request_id '{req_id_raw}' not found", style="bold red")
+            )
         else:
             # Keep the typed id in the input box so users see what was searched.
             pass
@@ -555,7 +565,9 @@ app = typer.Typer()
 @app.command(help="launch TUI APP")
 def run(
     rollout_data_dir: Path,
-    mask_str: Annotated[str, typer.Option(help="string that will be masked to *")] = "<\|image_pad\|>|<\|imgpad\|>",
+    mask_str: Annotated[
+        str, typer.Option(help="string that will be masked to *")
+    ] = "<\|image_pad\|>|<\|imgpad\|>",
 ):
     loop = asyncio.get_event_loop()
     loop.run_until_complete(_run(rollout_data_dir, mask_str))

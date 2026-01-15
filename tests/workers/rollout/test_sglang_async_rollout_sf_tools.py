@@ -171,7 +171,11 @@ class TestRolloutWithTools:
             for turn in expect_turn_array
         ]
         preencode_tool_return_array = [
-            ToolResponse(text=qwen_tokenizer.apply_chat_template([turn], tokenize=False, add_generation_prompt=True))
+            ToolResponse(
+                text=qwen_tokenizer.apply_chat_template(
+                    [turn], tokenize=False, add_generation_prompt=True
+                )
+            )
             for turn in tool_return_array
         ]
         return prompts, preencode_turn_array, preencode_tool_return_array
@@ -217,16 +221,19 @@ class TestRolloutWithTools:
         )
         index = np.array([0], dtype=object)
         prompts = DataProto(
-            batch=prompt_dict, non_tensor_batch={"raw_prompt": messages, "tools_kwargs": tools_kwargs, "index": index}
+            batch=prompt_dict,
+            non_tensor_batch={"raw_prompt": messages, "tools_kwargs": tools_kwargs, "index": index},
         )
         return prompts
 
     @pytest.fixture
     def mock_rollout(self, sandbox_fusion_rollout_config, qwen_tokenizer, qwen_model_config):
         """Mock the rollout instance"""
-        with patch.object(SGLangRollout, "_init_distributed_env", return_value=None), patch.object(
-            SGLangRollout, "_init_inference_engine", return_value=None
-        ), patch.object(SGLangRollout, "_init_sampling_params", return_value=None):
+        with (
+            patch.object(SGLangRollout, "_init_distributed_env", return_value=None),
+            patch.object(SGLangRollout, "_init_inference_engine", return_value=None),
+            patch.object(SGLangRollout, "_init_sampling_params", return_value=None),
+        ):
             rollout = SGLangRollout(
                 actor_module="",
                 config=sandbox_fusion_rollout_config,
@@ -254,7 +261,9 @@ class TestRolloutWithTools:
 
     def test_rollout_req_creation(self, mock_rollout, sandbox_data_proto):
         """Test request creation functionality"""
-        req_list = mock_rollout._preprocess_prompt_to_async_rollout_requests(sandbox_data_proto, n=1)
+        req_list = mock_rollout._preprocess_prompt_to_async_rollout_requests(
+            sandbox_data_proto, n=1
+        )
         assert len(req_list) == 1
         assert req_list[0].state == AsyncRolloutRequestStateEnum.PENDING
         assert len(req_list[0].tool_schemas) == 1
@@ -343,7 +352,9 @@ class TestRolloutWithTools:
                     "text": turn,
                     "meta_info": {
                         "id": "d1188d81cba840359df5b352b344bc8e",
-                        "finish_reason": {"type": "tool_calls" if idx < len(expect_turn_array) - 1 else "stop"},
+                        "finish_reason": {
+                            "type": "tool_calls" if idx < len(expect_turn_array) - 1 else "stop"
+                        },
                         "prompt_tokens": len(turn),
                         "completion_tokens": 100,
                         "cached_tokens": 0,
@@ -401,7 +412,9 @@ class TestRolloutWithTools:
                         "text": turn,
                         "meta_info": {
                             "id": "d1188d81cba840359df5b352b344bc8e",
-                            "finish_reason": {"type": "tool_calls" if idx < len(expect_turn_array) - 1 else "stop"},
+                            "finish_reason": {
+                                "type": "tool_calls" if idx < len(expect_turn_array) - 1 else "stop"
+                            },
                             "prompt_tokens": len(turn),
                             "completion_tokens": 100,
                             "cached_tokens": 0,
@@ -565,7 +578,9 @@ class TestSingleNodeRateLimiterCase(RayMultiProcessTestCase):
         exec_worker = init_execution_pool(
             num_workers=10, enable_global_rate_limit=True, rate_limit=3, mode=PoolMode.ThreadMode
         )
-        center = TestActor.options(get_if_exists=True, name="test-actor").remote(self.rank, self.world_size)
+        center = TestActor.options(get_if_exists=True, name="test-actor").remote(
+            self.rank, self.world_size
+        )
         ray.get(exec_worker.ping.remote())
 
         def fn(i):
@@ -629,7 +644,9 @@ class TestMultiNodeRateLimiterCase(RayMultiProcessTestCase):
         exec_worker = init_execution_pool(
             num_workers=10, enable_global_rate_limit=True, rate_limit=6, mode=PoolMode.ThreadMode
         )
-        center = TestActor.options(get_if_exists=True, name="test-actor").remote(self.rank, self.world_size)
+        center = TestActor.options(get_if_exists=True, name="test-actor").remote(
+            self.rank, self.world_size
+        )
         ray.get(exec_worker.ping.remote())
 
         def fn(i):

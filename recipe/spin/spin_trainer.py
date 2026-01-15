@@ -84,7 +84,10 @@ class ResourcePoolManager:
             # For Megatron backend, we recommend using max_colocate_count>1 that can utilize different
             # WorkerGroup for different models
             resource_pool = RayResourcePool(
-                process_on_nodes=process_on_nodes, use_gpu=True, max_colocate_count=1, name_prefix=resource_pool_name
+                process_on_nodes=process_on_nodes,
+                use_gpu=True,
+                max_colocate_count=1,
+                name_prefix=resource_pool_name,
             )
             self.resource_pool_dict[resource_pool_name] = resource_pool
 
@@ -96,17 +99,29 @@ class ResourcePoolManager:
 
     def get_n_gpus(self) -> int:
         """Get the number of gpus in this cluster."""
-        return sum([n_gpus for process_on_nodes in self.resource_pool_spec.values() for n_gpus in process_on_nodes])
+        return sum(
+            [
+                n_gpus
+                for process_on_nodes in self.resource_pool_spec.values()
+                for n_gpus in process_on_nodes
+            ]
+        )
 
     def _check_resource_available(self):
         """Check if the resource pool can be satisfied in this ray cluster."""
         node_available_resources = ray.state.available_resources_per_node()
-        node_available_gpus = {node: node_info.get("GPU", 0) for node, node_info in node_available_resources.items()}
+        node_available_gpus = {
+            node: node_info.get("GPU", 0) for node, node_info in node_available_resources.items()
+        }
 
         # check total required gpus can be satisfied
         total_available_gpus = sum(node_available_gpus.values())
         total_required_gpus = sum(
-            [n_gpus for process_on_nodes in self.resource_pool_spec.values() for n_gpus in process_on_nodes]
+            [
+                n_gpus
+                for process_on_nodes in self.resource_pool_spec.values()
+                for n_gpus in process_on_nodes
+            ]
         )
         if total_available_gpus < total_required_gpus:
             raise ValueError(
@@ -138,8 +153,12 @@ def _compute_response_info(batch: DataProto) -> dict[str, Any]:
         # This is simplified - real implementation might use attention masks
         # to get actual lengths per sample.
         batch_size = batch.batch.batch_size[0]
-        prompt_lengths_tensor = torch.full((batch_size,), prompt_len, dtype=torch.float32, device=batch.batch.device)
-        response_lengths_tensor = torch.full((batch_size,), resp_len, dtype=torch.float32, device=batch.batch.device)
+        prompt_lengths_tensor = torch.full(
+            (batch_size,), prompt_len, dtype=torch.float32, device=batch.batch.device
+        )
+        response_lengths_tensor = torch.full(
+            (batch_size,), resp_len, dtype=torch.float32, device=batch.batch.device
+        )
 
         # Try getting actual lengths from attention mask if possible (more accurate)
         if "response_mask" in batch.batch:
@@ -152,7 +171,9 @@ def _compute_response_info(batch: DataProto) -> dict[str, Any]:
             # Example: prompt_lengths_tensor = full_mask.sum(dim=1).float() - response_lengths_tensor
             # Fallback to using prompt shape if mask logic is complex:
             prompt_lengths_tensor = torch.tensor(
-                [batch.batch["prompts"].shape[1]] * batch_size, dtype=torch.float32, device=batch.batch.device
+                [batch.batch["prompts"].shape[1]] * batch_size,
+                dtype=torch.float32,
+                device=batch.batch.device,
             )
 
         return {
@@ -165,8 +186,12 @@ def _compute_response_info(batch: DataProto) -> dict[str, Any]:
         print(f"Warning: Missing key in _compute_response_info: {e}. Returning defaults.")
         # Return default/dummy values if keys are missing
         b_size = batch.batch.batch_size[0] if batch.batch.batch_size else 1
-        max_resp = batch.batch.get("responses").shape[1] if batch.batch.get("responses") is not None else 0
-        max_prompt = batch.batch.get("prompts").shape[1] if batch.batch.get("prompts") is not None else 0
+        max_resp = (
+            batch.batch.get("responses").shape[1] if batch.batch.get("responses") is not None else 0
+        )
+        max_prompt = (
+            batch.batch.get("prompts").shape[1] if batch.batch.get("prompts") is not None else 0
+        )
         return {
             "prompt_length": torch.zeros(b_size),
             "response_length": torch.zeros(b_size),
@@ -246,12 +271,16 @@ def compute_dpo_data_metrics(batch: DataProto) -> dict[str, Any]:
                 "response_length/mean": torch.mean(response_length).item(),
                 "response_length/max": torch.max(response_length).item(),
                 "response_length/min": torch.min(response_length).item(),
-                "response_length/clip_ratio": torch.mean(torch.eq(response_length, max_response_length).float()).item(),
+                "response_length/clip_ratio": torch.mean(
+                    torch.eq(response_length, max_response_length).float()
+                ).item(),
                 "prompt_length/mean": torch.mean(prompt_length).item(),
                 "prompt_length/max": torch.max(prompt_length).item(),
                 "prompt_length/min": torch.min(prompt_length).item(),
                 # Prompt clip ratio might need adjustment based on how max_prompt_length is defined
-                "prompt_length/clip_ratio": torch.mean(torch.eq(prompt_length, max_prompt_length).float()).item(),
+                "prompt_length/clip_ratio": torch.mean(
+                    torch.eq(prompt_length, max_prompt_length).float()
+                ).item(),
             }
         )
 
@@ -321,7 +350,9 @@ def compute_onlineDPO_pref(data: DataProto):
         return data
 
     try:
-        preferences = core_algos.compute_onlinedpo_pref(token_level_rewards=rewards_tensor, response_mask=mask_tensor)
+        preferences = core_algos.compute_onlinedpo_pref(
+            token_level_rewards=rewards_tensor, response_mask=mask_tensor
+        )
         # Store the result
         data.batch["preferences"] = preferences
 
@@ -409,9 +440,9 @@ class RaySPINTrainer:
 
         # 1. Check total batch size for data correctness
         real_train_batch_size = config.data.train_batch_size * config.actor_rollout_ref.rollout.n
-        assert real_train_batch_size % n_gpus == 0, (
-            f"real_train_batch_size ({real_train_batch_size}) must be divisible by total n_gpus ({n_gpus})."
-        )
+        assert (
+            real_train_batch_size % n_gpus == 0
+        ), f"real_train_batch_size ({real_train_batch_size}) must be divisible by total n_gpus ({n_gpus})."
 
         # A helper function to check "micro_batch_size" vs "micro_batch_size_per_gpu"
         # We throw an error if the user sets both. The new convention is "..._micro_batch_size_per_gpu".
@@ -466,13 +497,17 @@ class RaySPINTrainer:
         if self.use_critic and not config.critic.use_dynamic_bsz:
             # Check for critic micro-batch size conflicts
             check_mutually_exclusive(
-                config.critic.ppo_micro_batch_size, config.critic.ppo_micro_batch_size_per_gpu, "critic"
+                config.critic.ppo_micro_batch_size,
+                config.critic.ppo_micro_batch_size_per_gpu,
+                "critic",
             )
 
         # Check for reward model micro-batch size conflicts
         if config.reward_model.enable and not config.reward_model.use_dynamic_bsz:
             check_mutually_exclusive(
-                config.reward_model.micro_batch_size, config.reward_model.micro_batch_size_per_gpu, "reward_model"
+                config.reward_model.micro_batch_size,
+                config.reward_model.micro_batch_size_per_gpu,
+                "reward_model",
             )
 
         # Actor
@@ -481,7 +516,9 @@ class RaySPINTrainer:
         #    ppo_mini_batch_size is divisible by ppo_micro_batch_size
         #    ppo_micro_batch_size * sequence_parallel_size >= n_gpus
         if not config.actor_rollout_ref.actor.use_dynamic_bsz:
-            assert config.data.train_batch_size >= config.actor_rollout_ref.actor.ppo_mini_batch_size
+            assert (
+                config.data.train_batch_size >= config.actor_rollout_ref.actor.ppo_mini_batch_size
+            )
             sp_size = config.actor_rollout_ref.actor.get("ulysses_sequence_parallel_size", 1)
             if config.actor_rollout_ref.actor.ppo_micro_batch_size is not None:
                 assert (
@@ -514,15 +551,15 @@ class RaySPINTrainer:
                 config.actor_rollout_ref.actor.get("ulysses_sequence_parallel_size", 1) > 1
                 or config.actor_rollout_ref.ref.get("ulysses_sequence_parallel_size", 1) > 1
             ):
-                assert config.actor_rollout_ref.model.use_remove_padding, (
-                    "When using sequence parallelism for actor/ref policy, you must enable `use_remove_padding`."
-                )
+                assert (
+                    config.actor_rollout_ref.model.use_remove_padding
+                ), "When using sequence parallelism for actor/ref policy, you must enable `use_remove_padding`."
 
         if self.use_critic and config.critic.strategy in {"fsdp", "fsdp2"}:
             if config.critic.get("ulysses_sequence_parallel_size", 1) > 1:
-                assert config.critic.model.use_remove_padding, (
-                    "When using sequence parallelism for critic, you must enable `use_remove_padding`."
-                )
+                assert (
+                    config.critic.model.use_remove_padding
+                ), "When using sequence parallelism for critic, you must enable `use_remove_padding`."
 
         if config.data.get("val_batch_size", None) is not None:
             print(
@@ -532,9 +569,9 @@ class RaySPINTrainer:
 
         # check eval config
         if config.actor_rollout_ref.rollout.val_kwargs.do_sample:
-            assert config.actor_rollout_ref.rollout.temperature > 0, (
-                "validation gen temperature should be greater than 0 when enabling do_sample"
-            )
+            assert (
+                config.actor_rollout_ref.rollout.temperature > 0
+            ), "validation gen temperature should be greater than 0 when enabling do_sample"
 
         print("[validate_config] All configuration checks passed successfully!")
 
@@ -604,11 +641,15 @@ class RaySPINTrainer:
             OmegaConf.set_struct(self.config, True)
             with open_dict(self.config):
                 if OmegaConf.select(self.config, "actor_rollout_ref.actor.optim"):
-                    self.config.actor_rollout_ref.actor.optim.total_training_steps = total_training_steps
+                    self.config.actor_rollout_ref.actor.optim.total_training_steps = (
+                        total_training_steps
+                    )
                 if OmegaConf.select(self.config, "critic.optim"):
                     self.config.critic.optim.total_training_steps = total_training_steps
         except Exception as e:
-            print(f"Warning: Could not set total_training_steps in config. Structure missing? Error: {e}")
+            print(
+                f"Warning: Could not set total_training_steps in config. Structure missing? Error: {e}"
+            )
 
     def _maybe_log_val_generations(self, inputs, outputs, scores):
         """Log a table of validation samples to the configured logger (wandb or swanlab)"""
@@ -632,7 +673,9 @@ class RaySPINTrainer:
         samples = samples[:generations_to_log]
 
         # Log to each configured logger
-        self.validation_generations_logger.log(self.config.trainer.logger, samples, self.global_steps)
+        self.validation_generations_logger.log(
+            self.config.trainer.logger, samples, self.global_steps
+        )
 
     def _validate(self):
         data_source_lst = []
@@ -652,13 +695,18 @@ class RaySPINTrainer:
             )
 
             # we only do validation on rule-based rm
-            if self.config.reward_model.enable and test_batch[0].non_tensor_batch["reward_model"]["style"] == "model":
+            if (
+                self.config.reward_model.enable
+                and test_batch[0].non_tensor_batch["reward_model"]["style"] == "model"
+            ):
                 return {}
 
             # Store original inputs
             input_ids = test_batch.batch["input_ids"]
             # TODO: Can we keep special tokens except for padding tokens?
-            input_texts = [self.tokenizer.decode(ids, skip_special_tokens=True) for ids in input_ids]
+            input_texts = [
+                self.tokenizer.decode(ids, skip_special_tokens=True) for ids in input_ids
+            ]
             sample_inputs.extend(input_texts)
 
             batch_keys_to_pop = ["input_ids", "attention_mask", "position_ids"]
@@ -684,11 +732,17 @@ class RaySPINTrainer:
             print(f"test_gen_batch meta info: {test_gen_batch.meta_info}")
 
             # pad to be divisible by dp_size
-            test_gen_batch_padded, pad_size = pad_dataproto_to_divisor(test_gen_batch, self.actor_rollout_wg.world_size)
+            test_gen_batch_padded, pad_size = pad_dataproto_to_divisor(
+                test_gen_batch, self.actor_rollout_wg.world_size
+            )
             if not self.async_rollout_mode:
-                test_output_gen_batch_padded = self.actor_rollout_wg.generate_sequences(test_gen_batch_padded)
+                test_output_gen_batch_padded = self.actor_rollout_wg.generate_sequences(
+                    test_gen_batch_padded
+                )
             else:
-                test_output_gen_batch_padded = self.async_rollout_manager.generate_sequences(test_gen_batch_padded)
+                test_output_gen_batch_padded = self.async_rollout_manager.generate_sequences(
+                    test_gen_batch_padded
+                )
 
             # unpad
             test_output_gen_batch = unpad_dataproto(test_output_gen_batch_padded, pad_size=pad_size)
@@ -696,7 +750,9 @@ class RaySPINTrainer:
 
             # Store generated outputs
             output_ids = test_output_gen_batch.batch["responses"]
-            output_texts = [self.tokenizer.decode(ids, skip_special_tokens=True) for ids in output_ids]
+            output_texts = [
+                self.tokenizer.decode(ids, skip_special_tokens=True) for ids in output_ids
+            ]
             sample_outputs.extend(output_texts)
 
             test_batch = test_batch.union(test_output_gen_batch)
@@ -712,9 +768,13 @@ class RaySPINTrainer:
                 for key, lst in result["reward_extra_info"].items():
                     reward_extra_infos_dict[key].extend(lst)
 
-            data_source_lst.append(test_batch.non_tensor_batch.get("data_source", ["unknown"] * reward_tensor.shape[0]))
+            data_source_lst.append(
+                test_batch.non_tensor_batch.get("data_source", ["unknown"] * reward_tensor.shape[0])
+            )
 
-        self._maybe_log_val_generations(inputs=sample_inputs, outputs=sample_outputs, scores=sample_scores)
+        self._maybe_log_val_generations(
+            inputs=sample_inputs, outputs=sample_outputs, scores=sample_scores
+        )
 
         # dump generations
         val_data_dir = self.config.trainer.get("validation_data_dir", None)
@@ -728,13 +788,19 @@ class RaySPINTrainer:
             )
 
         for key_info, lst in reward_extra_infos_dict.items():
-            assert len(lst) == 0 or len(lst) == len(sample_scores), f"{key_info}: {len(lst)=}, {len(sample_scores)=}"
+            assert len(lst) == 0 or len(lst) == len(
+                sample_scores
+            ), f"{key_info}: {len(lst)=}, {len(sample_scores)=}"
 
         data_sources = np.concatenate(data_source_lst, axis=0)
         print(f"DEBUG: Data sources shape: {data_sources.shape}")  # Added Print
-        print(f"DEBUG: reward_extra_infos_dict keys before processing: {reward_extra_infos_dict.keys()}")  # Added Print
+        print(
+            f"DEBUG: reward_extra_infos_dict keys before processing: {reward_extra_infos_dict.keys()}"
+        )  # Added Print
 
-        data_src2var2metric2val = process_validation_metrics(data_sources, sample_inputs, reward_extra_infos_dict)
+        data_src2var2metric2val = process_validation_metrics(
+            data_sources, sample_inputs, reward_extra_infos_dict
+        )
         print(
             f"DEBUG: Output of process_validation_metrics (data_src2var2metric2val): {data_src2var2metric2val}"
         )  # Added Print
@@ -761,7 +827,9 @@ class RaySPINTrainer:
         """Init resource pool and worker group"""
         self.resource_pool_manager.create_resource_pool()
 
-        self.resource_pool_to_cls = {pool: {} for pool in self.resource_pool_manager.resource_pool_dict.values()}
+        self.resource_pool_to_cls = {
+            pool: {} for pool in self.resource_pool_manager.resource_pool_dict.values()
+        }
 
         # create actor and rollout
         if self.hybrid_engine:
@@ -778,14 +846,18 @@ class RaySPINTrainer:
         # create critic
         if self.use_critic:
             resource_pool = self.resource_pool_manager.get_resource_pool(Role.Critic)
-            critic_cls = RayClassWithInitArgs(cls=self.role_worker_mapping[Role.Critic], config=self.config.critic)
+            critic_cls = RayClassWithInitArgs(
+                cls=self.role_worker_mapping[Role.Critic], config=self.config.critic
+            )
             self.resource_pool_to_cls[resource_pool]["critic"] = critic_cls
 
         # create reference policy if needed
         if self.use_reference_policy:
             resource_pool = self.resource_pool_manager.get_resource_pool(Role.RefPolicy)
             ref_policy_cls = RayClassWithInitArgs(
-                self.role_worker_mapping[Role.RefPolicy], config=self.config.actor_rollout_ref, role="ref"
+                self.role_worker_mapping[Role.RefPolicy],
+                config=self.config.actor_rollout_ref,
+                role="ref",
             )
             self.resource_pool_to_cls[resource_pool]["ref"] = ref_policy_cls
 
@@ -793,7 +865,9 @@ class RaySPINTrainer:
         if self.use_rm:
             # we create a RM here
             resource_pool = self.resource_pool_manager.get_resource_pool(Role.RewardModel)
-            rm_cls = RayClassWithInitArgs(self.role_worker_mapping[Role.RewardModel], config=self.config.reward_model)
+            rm_cls = RayClassWithInitArgs(
+                self.role_worker_mapping[Role.RewardModel], config=self.config.reward_model
+            )
             self.resource_pool_to_cls[resource_pool]["rm"] = rm_cls
 
         # initialize WorkerGroup
@@ -806,7 +880,9 @@ class RaySPINTrainer:
         self.wg_dicts = []
         wg_kwargs = {}  # Setting up kwargs for RayWorkerGroup
         if OmegaConf.select(self.config.trainer, "ray_wait_register_center_timeout") is not None:
-            wg_kwargs["ray_wait_register_center_timeout"] = self.config.trainer.ray_wait_register_center_timeout
+            wg_kwargs["ray_wait_register_center_timeout"] = (
+                self.config.trainer.ray_wait_register_center_timeout
+            )
         wg_kwargs["device_name"] = self.device_name
 
         for resource_pool, class_dict in self.resource_pool_to_cls.items():
@@ -849,24 +925,35 @@ class RaySPINTrainer:
         actor_remote_path = (
             None
             if self.config.trainer.default_hdfs_dir is None
-            else os.path.join(self.config.trainer.default_hdfs_dir, f"global_step_{self.global_steps}", "actor")
+            else os.path.join(
+                self.config.trainer.default_hdfs_dir, f"global_step_{self.global_steps}", "actor"
+            )
         )
 
-        remove_previous_ckpt_in_save = self.config.trainer.get("remove_previous_ckpt_in_save", False)
+        remove_previous_ckpt_in_save = self.config.trainer.get(
+            "remove_previous_ckpt_in_save", False
+        )
         if remove_previous_ckpt_in_save:
             print(
                 "Warning: remove_previous_ckpt_in_save is deprecated, set max_actor_ckpt_to_keep=1 and "
                 "max_critic_ckpt_to_keep=1 instead"
             )
         max_actor_ckpt_to_keep = (
-            self.config.trainer.get("max_actor_ckpt_to_keep", None) if not remove_previous_ckpt_in_save else 1
+            self.config.trainer.get("max_actor_ckpt_to_keep", None)
+            if not remove_previous_ckpt_in_save
+            else 1
         )
         max_critic_ckpt_to_keep = (
-            self.config.trainer.get("max_critic_ckpt_to_keep", None) if not remove_previous_ckpt_in_save else 1
+            self.config.trainer.get("max_critic_ckpt_to_keep", None)
+            if not remove_previous_ckpt_in_save
+            else 1
         )
 
         self.actor_rollout_wg.save_checkpoint(
-            actor_local_path, actor_remote_path, self.global_steps, max_ckpt_to_keep=max_actor_ckpt_to_keep
+            actor_local_path,
+            actor_remote_path,
+            self.global_steps,
+            max_ckpt_to_keep=max_actor_ckpt_to_keep,
         )
 
         if self.use_critic:
@@ -874,10 +961,17 @@ class RaySPINTrainer:
             critic_remote_path = (
                 None
                 if self.config.trainer.default_hdfs_dir is None
-                else os.path.join(self.config.trainer.default_hdfs_dir, f"global_step_{self.global_steps}", "critic")
+                else os.path.join(
+                    self.config.trainer.default_hdfs_dir,
+                    f"global_step_{self.global_steps}",
+                    "critic",
+                )
             )
             self.critic_wg.save_checkpoint(
-                critic_local_path, critic_remote_path, self.global_steps, max_ckpt_to_keep=max_critic_ckpt_to_keep
+                critic_local_path,
+                critic_remote_path,
+                self.global_steps,
+                max_ckpt_to_keep=max_critic_ckpt_to_keep,
             )
 
         # save dataloader
@@ -913,10 +1007,12 @@ class RaySPINTrainer:
                 return 0
         else:
             if self.config.trainer.resume_mode == "resume_path":
-                assert isinstance(self.config.trainer.resume_from_path, str), "resume ckpt must be str type"
-                assert "global_step_" in self.config.trainer.resume_from_path, (
-                    "resume ckpt must specify the global_steps"
-                )
+                assert isinstance(
+                    self.config.trainer.resume_from_path, str
+                ), "resume ckpt must be str type"
+                assert (
+                    "global_step_" in self.config.trainer.resume_from_path
+                ), "resume ckpt must specify the global_steps"
                 global_step_folder = self.config.trainer.resume_from_path
                 if not os.path.isabs(global_step_folder):
                     working_dir = os.getcwd()
@@ -947,13 +1043,17 @@ class RaySPINTrainer:
             dataloader_state_dict = torch.load(dataloader_local_path, weights_only=False)
             self.train_dataloader.load_state_dict(dataloader_state_dict)
         else:
-            print(f"Warning: No dataloader state found at {dataloader_local_path}, will start from scratch")
+            print(
+                f"Warning: No dataloader state found at {dataloader_local_path}, will start from scratch"
+            )
 
     def _balance_batch(self, batch: DataProto, metrics, logging_prefix="global_seqlen"):
         """Reorder the data on single controller such that each dp rank gets similar total tokens"""
         attention_mask = batch.batch["attention_mask"]
         batch_size = attention_mask.shape[0]
-        global_seqlen_lst = batch.batch["attention_mask"].view(batch_size, -1).sum(-1).tolist()  # (train_batch_size,)
+        global_seqlen_lst = (
+            batch.batch["attention_mask"].view(batch_size, -1).sum(-1).tolist()
+        )  # (train_batch_size,)
         world_size = self.actor_rollout_wg.world_size
         global_partition_lst = get_seqlen_balanced_partitions(
             global_seqlen_lst, k_partitions=world_size, equal_size=True
@@ -998,7 +1098,9 @@ class RaySPINTrainer:
             f"Starting Online DPO training from global step {self.global_steps}. "
             f"Total steps: {self.total_training_steps}"
         )
-        print(f"Reference model update frequency: {self.config.trainer.get('ref_update_freq', 'Not Set')}")
+        print(
+            f"Reference model update frequency: {self.config.trainer.get('ref_update_freq', 'Not Set')}"
+        )
 
         # Check if reference policy is configured correctly for this mode
         if not self.use_reference_policy:
@@ -1072,7 +1174,9 @@ class RaySPINTrainer:
                             and ref_update_freq > 0
                             and self.global_steps % ref_update_freq == 0
                         ):
-                            print(f"\n[Step {self.global_steps}] Updating Reference Model Weights from Actor...")
+                            print(
+                                f"\n[Step {self.global_steps}] Updating Reference Model Weights from Actor..."
+                            )
                             try:
                                 # --- This requires careful implementation with FSDP ---
                                 # 1. Save actor state dict (potentially to CPU memory or disk)
@@ -1080,25 +1184,35 @@ class RaySPINTrainer:
                                 #    The checkpoint_manager might be adaptable, or use FSDP APIs directly.
                                 #    Example placeholder using a conceptual save/load mechanism:
                                 actor_state_path = "/tmp/actor_state_mid"  # Temporary path
-                                self.actor_rollout_wg.save_checkpoint(actor_state_path)  # Adapt save logic
+                                self.actor_rollout_wg.save_checkpoint(
+                                    actor_state_path
+                                )  # Adapt save logic
 
                                 # 2. Load the state dict onto the reference model worker group
                                 #    This also needs collective loading on the ref worker ranks.
-                                self.ref_policy_wg.load_checkpoint(actor_state_path, None, True)  # Adapt load logic
+                                self.ref_policy_wg.load_checkpoint(
+                                    actor_state_path, None, True
+                                )  # Adapt load logic
 
-                                print(f"[Step {self.global_steps}] Reference Model Weights Updated.")
+                                print(
+                                    f"[Step {self.global_steps}] Reference Model Weights Updated."
+                                )
                                 # Optionally remove the temporary state file
                                 # os.remove(actor_state_path) # Needs rank-aware removal or shared storage
 
                             except Exception as sync_e:
-                                print(f"ERROR during reference model sync at step {self.global_steps}: {sync_e}")
+                                print(
+                                    f"ERROR during reference model sync at step {self.global_steps}: {sync_e}"
+                                )
                                 traceback.print_exc()
 
                         # Pop keys for generation
                         pop_batch_keys = ["input_ids", "attention_mask"]
                         if "position_ids" in batch.batch:
                             pop_batch_keys.append("position_ids")
-                        pop_non_tensor_keys = ["raw_prompt_ids"] if "raw_prompt_ids" in batch.non_tensor_batch else []
+                        pop_non_tensor_keys = (
+                            ["raw_prompt_ids"] if "raw_prompt_ids" in batch.non_tensor_batch else []
+                        )
                         if "multi_modal_inputs" in batch.non_tensor_batch.keys():
                             pop_non_tensor_keys.extend(["multi_modal_data", "multi_modal_inputs"])
                         original_non_tensor_data = batch.non_tensor_batch
@@ -1114,13 +1228,19 @@ class RaySPINTrainer:
                         # Generate sequences (chosen/rejected pairs)
                         with _timer("gen", timing_raw):
                             try:
-                                gen_batch_output = self.actor_rollout_wg.generate_sequences(gen_batch)
+                                gen_batch_output = self.actor_rollout_wg.generate_sequences(
+                                    gen_batch
+                                )
                                 # (Add Debug prints for gen_batch_output if needed)
                             except Exception as gen_e:
-                                print(f"\n!!!!!!!! ERROR DURING GENERATION (Step {self.global_steps}) !!!!!!!!")
+                                print(
+                                    f"\n!!!!!!!! ERROR DURING GENERATION (Step {self.global_steps}) !!!!!!!!"
+                                )
                                 print(gen_e)
                                 traceback.print_exc()
-                                print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+                                print(
+                                    "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+                                )
                                 step_timer.stop()
                                 continue
 
@@ -1129,7 +1249,9 @@ class RaySPINTrainer:
                         batch.non_tensor_batch["uid"] = np.array(
                             [str(uuid.uuid4()) for _ in range(current_batch_size)], dtype=object
                         )
-                        batch = batch.repeat(repeat_times=self.config.actor_rollout_ref.rollout.n, interleave=True)
+                        batch = batch.repeat(
+                            repeat_times=self.config.actor_rollout_ref.rollout.n, interleave=True
+                        )
                         batch = batch.union(gen_batch_output)
                         # (Add Debug prints after union if needed)
 
@@ -1139,7 +1261,9 @@ class RaySPINTrainer:
                         if self.config.trainer.balance_batch:
                             self._balance_batch(batch, metrics=metrics)
 
-                        batch.meta_info["global_token_num"] = torch.sum(batch.batch["attention_mask"], dim=-1).tolist()
+                        batch.meta_info["global_token_num"] = torch.sum(
+                            batch.batch["attention_mask"], dim=-1
+                        ).tolist()
 
                         # --- Compute Log Probs for the CURRENT policy (used for KL if enabled, or ActorAsRef
                         # fallback) ---
@@ -1166,7 +1290,9 @@ class RaySPINTrainer:
                                     # print(f"---- [Step {self.global_steps}] DEBUG DPO: ref_log_prob tensor shape: "
                                     #       f"{batch.batch['ref_log_prob'].shape} ----")
                                 except Exception as ref_e:
-                                    print(f"ERROR computing reference log probs at step {self.global_steps}: {ref_e}")
+                                    print(
+                                        f"ERROR computing reference log probs at step {self.global_steps}: {ref_e}"
+                                    )
                                     traceback.print_exc()
                                     batch.batch["ref_log_prob"] = None  # Mark as failed
                                     ref_log_prob_computed = False
@@ -1192,18 +1318,27 @@ class RaySPINTrainer:
                                     #        f"Using dummy rewards. ----")
                                     # Use rm_scores if available, otherwise zeros
                                     reward_tensor = batch.batch.get(
-                                        "rm_scores", torch.zeros_like(batch.batch["response_mask"], dtype=torch.float32)
+                                        "rm_scores",
+                                        torch.zeros_like(
+                                            batch.batch["response_mask"], dtype=torch.float32
+                                        ),
                                     )
                                 else:
                                     reward_result = self.reward_fn(batch, return_dict=True)
-                                    reward_tensor = reward_result["reward_tensor"]  # Final combined reward
-                                    reward_extra_infos_dict = reward_result.get("reward_extra_info", {})
+                                    reward_tensor = reward_result[
+                                        "reward_tensor"
+                                    ]  # Final combined reward
+                                    reward_extra_infos_dict = reward_result.get(
+                                        "reward_extra_info", {}
+                                    )
 
                             except Exception:
                                 # print(f'---- [DEBUG Step {self.global_steps}] Error in reward_fn call: {e}. '
                                 #       f'Using dummy rewards. ----')
                                 traceback.print_exc()
-                                reward_tensor = torch.zeros_like(batch.batch["response_mask"], dtype=torch.float32)
+                                reward_tensor = torch.zeros_like(
+                                    batch.batch["response_mask"], dtype=torch.float32
+                                )
                                 reward_extra_infos_dict = {}
 
                             # Use 'token_level_rewards' as the key for preference calculation
@@ -1221,27 +1356,42 @@ class RaySPINTrainer:
                         dpo_update_batch_proto = None  # Initialize
                         with _timer("prepare_dpo_batch", timing_raw):
                             try:
-                                if "preferences" not in batch.batch or batch.batch["preferences"] is None:
-                                    raise ValueError("'preferences' key missing or None after compute_onlineDPO_pref.")
+                                if (
+                                    "preferences" not in batch.batch
+                                    or batch.batch["preferences"] is None
+                                ):
+                                    raise ValueError(
+                                        "'preferences' key missing or None after compute_onlineDPO_pref."
+                                    )
 
                                 # Check if reference log probs were computed successfully (if needed)
                                 if self.use_reference_policy and not ref_log_prob_computed:
-                                    raise ValueError("Reference log probs required but failed to compute.")
+                                    raise ValueError(
+                                        "Reference log probs required but failed to compute."
+                                    )
 
                                 # Check required base keys
                                 required_keys = ["input_ids", "attention_mask", "response_mask"]
                                 for rk in required_keys:
                                     if rk not in batch.batch or batch.batch[rk] is None:
-                                        raise KeyError(f"Required key '{rk}' missing from batch for DPO prep.")
+                                        raise KeyError(
+                                            f"Required key '{rk}' missing from batch for DPO prep."
+                                        )
 
-                                preferences_mask = batch.batch["preferences"]  # Shape [batch_size * n]
+                                preferences_mask = batch.batch[
+                                    "preferences"
+                                ]  # Shape [batch_size * n]
                                 not_preferences_mask = ~preferences_mask
 
                                 # Gather Chosen/Rejected Base Tensors
                                 chosen_input_ids = batch.batch["input_ids"][preferences_mask]
-                                chosen_attention_mask = batch.batch["attention_mask"][preferences_mask]
+                                chosen_attention_mask = batch.batch["attention_mask"][
+                                    preferences_mask
+                                ]
                                 rejected_input_ids = batch.batch["input_ids"][not_preferences_mask]
-                                rejected_attention_mask = batch.batch["attention_mask"][not_preferences_mask]
+                                rejected_attention_mask = batch.batch["attention_mask"][
+                                    not_preferences_mask
+                                ]
                                 chosen_position_ids = (
                                     batch.batch.get("position_ids")[preferences_mask]
                                     if "position_ids" in batch.batch
@@ -1254,7 +1404,9 @@ class RaySPINTrainer:
                                 )
 
                                 # Create Labels
-                                print("WARNING: Creating DPO labels using configured max_prompt_length...")
+                                print(
+                                    "WARNING: Creating DPO labels using configured max_prompt_length..."
+                                )
                                 prompt_len = self.config.data.max_prompt_length
                                 chosen_labels = chosen_input_ids.clone()
                                 chosen_labels[:, :prompt_len] = -100
@@ -1263,15 +1415,21 @@ class RaySPINTrainer:
 
                                 # Calculate and Gather Reference Log Probs (Sequence Level)
                                 if self.use_reference_policy:
-                                    ref_log_prob_tensor = batch.batch["ref_log_prob"]  # Token level [bsz * n, seq_len]
+                                    ref_log_prob_tensor = batch.batch[
+                                        "ref_log_prob"
+                                    ]  # Token level [bsz * n, seq_len]
                                     response_mask_full = batch.batch[
                                         "response_mask"
                                     ]  # Response mask [bsz * n, seq_len]
-                                    ref_sequence_logps = (ref_log_prob_tensor * response_mask_full).sum(
+                                    ref_sequence_logps = (
+                                        ref_log_prob_tensor * response_mask_full
+                                    ).sum(
                                         dim=-1
                                     )  # Sequence level [bsz * n]
                                     reference_chosen_logps = ref_sequence_logps[preferences_mask]
-                                    reference_rejected_logps = ref_sequence_logps[not_preferences_mask]
+                                    reference_rejected_logps = ref_sequence_logps[
+                                        not_preferences_mask
+                                    ]
                                 else:
                                     # If not using external ref, DPO needs ActorAsRef logic in dp_actor
                                     # We won't add the keys here, dp_actor will handle it (or fail if not modified)
@@ -1295,7 +1453,9 @@ class RaySPINTrainer:
                                 if reference_chosen_logps is not None:
                                     dpo_tensors["reference_chosen_logps"] = reference_chosen_logps
                                 if reference_rejected_logps is not None:
-                                    dpo_tensors["reference_rejected_logps"] = reference_rejected_logps
+                                    dpo_tensors["reference_rejected_logps"] = (
+                                        reference_rejected_logps
+                                    )
                                 # Add position ids if they exist
                                 if chosen_position_ids is not None:
                                     dpo_tensors["chosen_position_ids"] = chosen_position_ids
@@ -1304,7 +1464,9 @@ class RaySPINTrainer:
 
                                 # Prepare Meta Info
                                 dpo_meta = {
-                                    "dpo_beta": OmegaConf.select(self.config.algorithm, "dpo_beta", default=0.1),
+                                    "dpo_beta": OmegaConf.select(
+                                        self.config.algorithm, "dpo_beta", default=0.1
+                                    ),
                                     "dpo_loss_type": OmegaConf.select(
                                         self.config.algorithm, "dpo_loss_type", default="sigmoid"
                                     ),
@@ -1316,23 +1478,32 @@ class RaySPINTrainer:
                                     "global_step": self.global_steps,
                                 }
 
-                                dpo_update_batch_proto = DataProto.from_dict(tensors=dpo_tensors, meta_info=dpo_meta)
+                                dpo_update_batch_proto = DataProto.from_dict(
+                                    tensors=dpo_tensors, meta_info=dpo_meta
+                                )
                                 # print(f"---- [Step {self.global_steps}] DEBUG DPO: Prepared DPO Update Batch ----")
                                 # print(f"  Keys: {list(dpo_update_batch_proto.batch.keys())}")
                                 # print(f"  Meta Info: {dpo_meta}")
 
                             except Exception as e_prep:
-                                print(f"ERROR preparing DPO batch at step {self.global_steps}: {e_prep}")
+                                print(
+                                    f"ERROR preparing DPO batch at step {self.global_steps}: {e_prep}"
+                                )
                                 traceback.print_exc()
                                 dpo_update_batch_proto = None  # Skip update on error
 
                         # --- Actor Update Step ---
                         actor_output = None
-                        if self.config.trainer.critic_warmup <= self.global_steps and dpo_update_batch_proto:
+                        if (
+                            self.config.trainer.critic_warmup <= self.global_steps
+                            and dpo_update_batch_proto
+                        ):
                             with _timer("update_actor", timing_raw):
                                 # Pass the batch containing reference log probs (if computed)
                                 # The modified update_actor_dpo expects them if reference_free=False
-                                actor_output = self.actor_rollout_wg.update_actor_dpo(dpo_update_batch_proto)
+                                actor_output = self.actor_rollout_wg.update_actor_dpo(
+                                    dpo_update_batch_proto
+                                )
                             if actor_output and "metrics" in actor_output.meta_info:
                                 metrics.update(reduce_metrics(actor_output.meta_info["metrics"]))
                         elif dpo_update_batch_proto is None:
@@ -1370,11 +1541,17 @@ class RaySPINTrainer:
                     # --- End main step timer context ---
 
                     # --- Metrics calculation AFTER the 'step' timer block ---
-                    metrics.update(compute_dpo_data_metrics(batch=batch))  # Use DPO-specific metrics
+                    metrics.update(
+                        compute_dpo_data_metrics(batch=batch)
+                    )  # Use DPO-specific metrics
                     metrics.update(compute_timing_metrics(batch=batch, timing_raw=timing_raw))
                     n_gpus = self.resource_pool_manager.get_n_gpus()
                     if "step" in timing_raw:
-                        metrics.update(compute_throughout_metrics(batch=batch, timing_raw=timing_raw, n_gpus=n_gpus))
+                        metrics.update(
+                            compute_throughout_metrics(
+                                batch=batch, timing_raw=timing_raw, n_gpus=n_gpus
+                            )
+                        )
                     else:
                         print(
                             f"Warning: 'step' key missing from timing_raw at step {self.global_steps}. "
@@ -1392,7 +1569,9 @@ class RaySPINTrainer:
                         if actor_output and "actor/lr" in metrics:
                             log_payload["actor/lr"] = metrics["actor/lr"]
 
-                        print(f"[Step {self.global_steps} DPO] Logging Step Payload Keys: {list(log_payload.keys())}")
+                        print(
+                            f"[Step {self.global_steps} DPO] Logging Step Payload Keys: {list(log_payload.keys())}"
+                        )
                         try:
                             logger.log(data=log_payload, step=self.global_steps)
                         except Exception as e:
@@ -1437,12 +1616,18 @@ class RaySPINTrainer:
         print(f"Online DPO Training finished at step {final_step}.")
         # Save final checkpoint
         save_freq = OmegaConf.select(self.config.trainer, "save_freq", default=-1)
-        if not self.config.trainer.get("val_only", False) and (save_freq <= 0 or final_step % save_freq != 0):
+        if not self.config.trainer.get("val_only", False) and (
+            save_freq <= 0 or final_step % save_freq != 0
+        ):
             print(f"Saving final DPO checkpoint at step {final_step}...")
             self._save_checkpoint()
 
         # Final validation run
-        if self.val_reward_fn and last_val_metrics is None and not self.config.trainer.get("val_only", False):
+        if (
+            self.val_reward_fn
+            and last_val_metrics is None
+            and not self.config.trainer.get("val_only", False)
+        ):
             print("Running final validation...")
             last_val_metrics = self._validate()
             if last_val_metrics and logger:

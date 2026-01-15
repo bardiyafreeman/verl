@@ -34,7 +34,11 @@ from transformers import LlamaConfig
 from verl import DataProto
 from verl.models.llama.megatron import ParallelLlamaForCausalLMRmPadPP
 from verl.single_controller.base import Worker
-from verl.single_controller.base.decorator import Dispatch, make_nd_compute_dataproto_dispatch_fn, register
+from verl.single_controller.base.decorator import (
+    Dispatch,
+    make_nd_compute_dataproto_dispatch_fn,
+    register,
+)
 from verl.single_controller.ray import RayClassWithInitArgs, RayResourcePool, RayWorkerGroup
 from verl.utils.megatron.optimizer import get_megatron_optimizer, init_megatron_optim_config
 from verl.utils.megatron_utils import get_model, mcore_model_parallel_config
@@ -64,7 +68,8 @@ class Trainer(Worker):
 
             is_collect = (
                 mpu.get_tensor_model_parallel_rank() == 0
-                and mpu.get_pipeline_model_parallel_rank() == mpu.get_pipeline_model_parallel_world_size() - 1
+                and mpu.get_pipeline_model_parallel_rank()
+                == mpu.get_pipeline_model_parallel_world_size() - 1
                 and mpu.get_context_parallel_rank() == 0
             )
             self._register_dispatch_collect_info(
@@ -82,7 +87,9 @@ class Trainer(Worker):
             num_key_value_heads=16,
         )
 
-        megatron_config = mcore_model_parallel_config(sequence_parallel=True, params_dtype=torch.bfloat16)
+        megatron_config = mcore_model_parallel_config(
+            sequence_parallel=True, params_dtype=torch.bfloat16
+        )
         self.megatron_config = megatron_config
 
         def megatron_actor_model_provider(pre_process, post_process):
@@ -125,7 +132,9 @@ class Trainer(Worker):
             zero_buffer=(not self.optimizer_config.use_distributed_optimizer)
         )  # use use_contiguous_buffers_in_local_ddp and no overlap_dp_param_comm
         # update for 1 iteration
-        output = self.model(input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids).logits
+        output = self.model(
+            input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids
+        ).logits
         output.mean().backward()
 
         update_successful, grad_norm, num_zeros_in_grad = self.optimizer.step(

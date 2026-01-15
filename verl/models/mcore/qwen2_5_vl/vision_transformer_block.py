@@ -34,7 +34,9 @@ class Qwen2_5VisionTransformerBlock(TransformerBlock):
         """Forward method with activation checkpointing."""
 
         def custom(start: int, end: int):
-            def custom_forward(hidden_states, attention_mask, context, context_mask, rotary_pos_emb):
+            def custom_forward(
+                hidden_states, attention_mask, context, context_mask, rotary_pos_emb
+            ):
                 for index in range(start, end):
                     if index in fullatt_block_indexes:
                         packed_seq_params_now = packed_seq_params_full
@@ -226,7 +228,9 @@ class Qwen2_5VisionTransformerBlock(TransformerBlock):
             else:
                 for l_no, layer in enumerate(self.layers):
                     inner_fp8_context = (
-                        get_fp8_context(self.config, layer.layer_number - 1) if use_inner_fp8_context else nullcontext()
+                        get_fp8_context(self.config, layer.layer_number - 1)
+                        if use_inner_fp8_context
+                        else nullcontext()
                     )
                     if l_no in fullatt_block_indexes:
                         packed_seq_params_now = packed_seq_params_full
@@ -260,6 +264,8 @@ class Qwen2_5VisionTransformerBlock(TransformerBlock):
             # TENorm produces a "viewed" tensor. This will result in schedule.py's
             # deallocate_output_tensor() throwing an error, so a viewless tensor is
             # created to prevent this.
-            hidden_states = make_viewless_tensor(inp=hidden_states, requires_grad=True, keep_graph=True)
+            hidden_states = make_viewless_tensor(
+                inp=hidden_states, requires_grad=True, keep_graph=True
+            )
 
         return hidden_states

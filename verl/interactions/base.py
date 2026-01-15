@@ -20,7 +20,9 @@ from uuid import uuid4
 class BaseInteraction:
     def __init__(self, config: dict[str, Any]):
         self.config = config
-        self.name: str = config.get("name", "interaction_agent")  # More general agent default role name
+        self.name: str = config.get(
+            "name", "interaction_agent"
+        )  # More general agent default role name
 
     async def start_interaction(self, instance_id: Optional[str] = None, **kwargs) -> str:
         """Create a tool instance.
@@ -63,7 +65,9 @@ class BaseInteraction:
         score = 0.0
         return score
 
-    async def finalize_interaction(self) -> None:  # More clear interaction end and resource release method
+    async def finalize_interaction(
+        self,
+    ) -> None:  # More clear interaction end and resource release method
         """
         Finalizes the interaction session and releases any associated state or resources.
         Simulates: release state

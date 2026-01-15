@@ -146,7 +146,9 @@ class AsyncRolloutRequest(BaseModel):
             values["multi_modal_inputs"] = {}
 
         tools = (
-            [tool.model_dump() for tool in tool_schemas] if (tool_schemas := values.get("tool_schemas", [])) else None
+            [tool.model_dump() for tool in tool_schemas]
+            if (tool_schemas := values.get("tool_schemas", []))
+            else None
         )
 
         multi_modal_data = values["multi_modal_data"]
@@ -195,9 +197,16 @@ class AsyncRolloutRequest(BaseModel):
                 processing_class, values["input_ids"], values["attention_mask"], multi_modal_inputs
             )
 
-        values["prompt_ids"], values["prompt_attention_mask"] = values["input_ids"], values["attention_mask"]
-        values["loss_mask"] = values["prompt_loss_mask"] = torch.zeros_like(values["input_ids"], dtype=torch.bool)
-        values["generation_prompt_ids"] = values["input_ids"][..., tokens_without_prompt.shape[-1] :]
+        values["prompt_ids"], values["prompt_attention_mask"] = (
+            values["input_ids"],
+            values["attention_mask"],
+        )
+        values["loss_mask"] = values["prompt_loss_mask"] = torch.zeros_like(
+            values["input_ids"], dtype=torch.bool
+        )
+        values["generation_prompt_ids"] = values["input_ids"][
+            ..., tokens_without_prompt.shape[-1] :
+        ]
         values["base_conv_wo_gen_prompt_end_pos"] = cls._handle_apply_chat_template(
             processing_class,
             BASE_CHAT_HISTORY,
@@ -234,7 +243,9 @@ class AsyncRolloutRequest(BaseModel):
         if not tokenize:
             return raw_prompt
 
-        if isinstance(processing_class, PreTrainedTokenizer) or isinstance(processing_class, PreTrainedTokenizerFast):
+        if isinstance(processing_class, PreTrainedTokenizer) or isinstance(
+            processing_class, PreTrainedTokenizerFast
+        ):
             if any(len(values) > 0 for values in multi_modal_data.values()):
                 logger.warning(
                     "There is multi_modal_data but you are not using a processor. Multi-modal data will be ignored."
@@ -244,7 +255,9 @@ class AsyncRolloutRequest(BaseModel):
             # When we update multi_model_keys, we also need to update this logic
             images = images if len(images := multi_modal_data.get("image", [])) > 0 else None
             videos = videos if len(videos := multi_modal_data.get("video", [])) > 0 else None
-            model_inputs = processing_class(text=[raw_prompt], images=images, videos=videos, return_tensors="pt")
+            model_inputs = processing_class(
+                text=[raw_prompt], images=images, videos=videos, return_tensors="pt"
+            )
         else:
             raise ValueError(f"Unsupported processing class type: {type(processing_class)}")
 
@@ -275,12 +288,12 @@ class AsyncRolloutRequest(BaseModel):
                 video_grid_thw = multi_modal_inputs.get("video_grid_thw")
                 second_per_grid_ts = multi_modal_inputs.get("second_per_grid_ts")
 
-            assert input_ids.dim() == 2 and input_ids.shape[0] == 1, (
-                f"input_ids should be 2D with batch size 1, but got shape {input_ids.shape}"
-            )
-            assert attention_mask.dim() == 2 and attention_mask.shape[0] == 1, (
-                f"attention_mask should be 2D with batch size 1, but got shape {attention_mask.shape}"
-            )
+            assert (
+                input_ids.dim() == 2 and input_ids.shape[0] == 1
+            ), f"input_ids should be 2D with batch size 1, but got shape {input_ids.shape}"
+            assert (
+                attention_mask.dim() == 2 and attention_mask.shape[0] == 1
+            ), f"attention_mask should be 2D with batch size 1, but got shape {attention_mask.shape}"
             new_position_ids = get_rope_index(
                 processing_class,
                 input_ids=input_ids.squeeze(0),
@@ -352,11 +365,15 @@ class AsyncRolloutRequest(BaseModel):
         """
         generation_prompt_ids = (
             None
-            if self.input_ids[..., -self.generation_prompt_ids.shape[-1] :].eq(self.generation_prompt_ids).all()
+            if self.input_ids[..., -self.generation_prompt_ids.shape[-1] :]
+            .eq(self.generation_prompt_ids)
+            .all()
             else self.generation_prompt_ids
         )
         if generation_prompt_ids is not None:
-            self._update_input_ids(processing_class, generation_prompt_ids, attention_mask=True, loss_mask=False)
+            self._update_input_ids(
+                processing_class, generation_prompt_ids, attention_mask=True, loss_mask=False
+            )
 
         if self.use_inference_chat_template:
             messages = [msg.model_dump() for msg in self.messages]
@@ -385,7 +402,12 @@ class AsyncRolloutRequest(BaseModel):
         # We don't need to pass multi_modal_data here because we don't have any multi-modal data from Engine
         # Inference, it is pure text.
         content_ids = self._handle_apply_chat_template(
-            processing_class, messages, multi_modal_data={}, tools=tools, add_generation_prompt=False, tokenize=True
+            processing_class,
+            messages,
+            multi_modal_data={},
+            tools=tools,
+            add_generation_prompt=False,
+            tokenize=True,
         )[..., self.base_conv_wo_gen_prompt_end_pos :]
         self._update_input_ids(processing_class, content_ids, attention_mask=True, loss_mask=False)
 
@@ -403,7 +425,12 @@ class AsyncRolloutRequest(BaseModel):
         # We don't need to pass multi_modal_data here because we don't have any multi-modal data from Engine
         # Inference, it is pure text.
         content_ids = self._handle_apply_chat_template(
-            processing_class, messages, multi_modal_data={}, tools=tools, add_generation_prompt=False, tokenize=True
+            processing_class,
+            messages,
+            multi_modal_data={},
+            tools=tools,
+            add_generation_prompt=False,
+            tokenize=True,
         )[..., self.base_conv_with_gen_prompt_end_pos :]
         self._update_input_ids(processing_class, content_ids, attention_mask=True, loss_mask=True)
 
@@ -535,7 +562,11 @@ class AsyncRolloutRequest(BaseModel):
         """
         Remove generation prompt IDs from input tensors if they are present at the end.
         """
-        if self.input_ids[..., -self.generation_prompt_ids.shape[-1] :].eq(self.generation_prompt_ids).all():
+        if (
+            self.input_ids[..., -self.generation_prompt_ids.shape[-1] :]
+            .eq(self.generation_prompt_ids)
+            .all()
+        ):
             self.input_ids = self.input_ids[..., : -self.generation_prompt_ids.shape[-1]]
             self.attention_mask = self.attention_mask[..., : -self.generation_prompt_ids.shape[-1]]
             self.position_ids = self.position_ids[..., : -self.generation_prompt_ids.shape[-1]]
@@ -599,14 +630,21 @@ class AsyncRolloutRequest(BaseModel):
                     )
 
             if diffs := self._get_prompt_diffs(
-                processing_class, full_prompt_ids, self.input_ids, diff_surrounding_chars=diff_surrounding_chars
+                processing_class,
+                full_prompt_ids,
+                self.input_ids,
+                diff_surrounding_chars=diff_surrounding_chars,
             ):
                 log_warning = False
                 if self.tokenization_sanity_check_mode == TokenizationSanityCheckModeEnum.STRICT:
                     log_warning = True
-                elif self.tokenization_sanity_check_mode == TokenizationSanityCheckModeEnum.IGNORE_STRIPPABLE:
+                elif (
+                    self.tokenization_sanity_check_mode
+                    == TokenizationSanityCheckModeEnum.IGNORE_STRIPPABLE
+                ):
                     non_strippable_diffs_exist = any(
-                        d["full_prompt_chunk"].strip() or d["current_prompt_chunk"].strip() for d in diffs
+                        d["full_prompt_chunk"].strip() or d["current_prompt_chunk"].strip()
+                        for d in diffs
                     )
                     if non_strippable_diffs_exist:
                         log_warning = True
@@ -655,11 +693,15 @@ class AsyncRolloutRequest(BaseModel):
         self.attention_mask = self.attention_mask[..., : self.max_model_len]
         self.position_ids = self.position_ids[..., : self.max_model_len]
         self.loss_mask = self.loss_mask[..., : self.max_model_len]
-        self.response_ids = self.input_ids[..., self.prompt_ids.shape[-1] :][..., : self.max_response_len]
-        self.response_attention_mask = self.attention_mask[..., self.prompt_attention_mask.shape[-1] :][
+        self.response_ids = self.input_ids[..., self.prompt_ids.shape[-1] :][
             ..., : self.max_response_len
         ]
+        self.response_attention_mask = self.attention_mask[
+            ..., self.prompt_attention_mask.shape[-1] :
+        ][..., : self.max_response_len]
         self.response_position_ids = self.position_ids[..., self.prompt_position_ids.shape[-1] :][
             ..., : self.max_response_len
         ]
-        self.response_loss_mask = self.loss_mask[..., self.prompt_loss_mask.shape[-1] :][..., : self.max_response_len]
+        self.response_loss_mask = self.loss_mask[..., self.prompt_loss_mask.shape[-1] :][
+            ..., : self.max_response_len
+        ]

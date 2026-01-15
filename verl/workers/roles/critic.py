@@ -43,7 +43,9 @@ class CriticWorker(Worker, DistProfilerExtension):
     def __init__(self, config):
         Worker.__init__(self)
         omega_profiler_config = config.get("profiler", {})
-        profiler_config = omega_conf_to_dataclass(omega_profiler_config, dataclass_type=ProfilerConfig)
+        profiler_config = omega_conf_to_dataclass(
+            omega_profiler_config, dataclass_type=ProfilerConfig
+        )
         if omega_profiler_config.get("tool", None) in ["npu", "nsys", "torch"]:
             tool_config = omega_conf_to_dataclass(
                 omega_profiler_config.get("tool_config", {}).get(omega_profiler_config.get("tool"))
@@ -117,7 +119,9 @@ class CriticWorker(Worker, DistProfilerExtension):
             # relative to the dynamic bsz
             loss = vf_loss * (len(batch) / self.config.ppo_mini_batch_size)
         else:
-            gradient_accumulation = self.config.ppo_mini_batch_size // self.config.ppo_micro_batch_size_per_gpu
+            gradient_accumulation = (
+                self.config.ppo_mini_batch_size // self.config.ppo_micro_batch_size_per_gpu
+            )
             loss = vf_loss / gradient_accumulation
 
         micro_batch_metrics = {
@@ -156,7 +160,9 @@ class CriticWorker(Worker, DistProfilerExtension):
                 if has_multi_modal_inputs:
                     num_mini_batches = data.batch.batch_size[0] // self.config.ppo_mini_batch_size
                     non_tensor_select_keys = ["multi_modal_inputs"]
-                    dataloader = data.select(select_keys, non_tensor_select_keys).chunk(num_mini_batches)
+                    dataloader = data.select(select_keys, non_tensor_select_keys).chunk(
+                        num_mini_batches
+                    )
                 else:
                     dataloader = batch.split(self.config.ppo_mini_batch_size)
 
@@ -172,8 +178,12 @@ class CriticWorker(Worker, DistProfilerExtension):
 
             # TODO: should not access engine's flops_counter
             global_num_tokens = data.meta_info["global_token_num"]
-            estimated_flops, promised_flops = self.engine.flops_counter.estimate_flops(global_num_tokens, delta_time)
-            metrics["perf/mfu/critic"] = estimated_flops * self.config.ppo_epochs / promised_flops / self.world_size
+            estimated_flops, promised_flops = self.engine.flops_counter.estimate_flops(
+                global_num_tokens, delta_time
+            )
+            metrics["perf/mfu/critic"] = (
+                estimated_flops * self.config.ppo_epochs / promised_flops / self.world_size
+            )
 
             metrics["critic/lr"] = self.engine.lr_scheduler_step()[0]
             output = DataProto(batch=None, meta_info={"metrics": metrics})

@@ -95,7 +95,11 @@ class MultiTurnSFTDataset(Dataset):
 
         # Extract tools list from dataframe
         if self.tools_key in self.dataframe.columns:
-            self.tools = self.dataframe[self.tools_key].apply(convert_nested_value_to_list_recursive).tolist()
+            self.tools = (
+                self.dataframe[self.tools_key]
+                .apply(convert_nested_value_to_list_recursive)
+                .tolist()
+            )
         else:
             self.tools = None
         # Extract enable_thinking list from dataframe
@@ -262,7 +266,12 @@ class MultiTurnSFTDataset(Dataset):
             if cur_messages["role"] == "assistant":
                 # Process assistant message
                 tokens, loss_mask, attention_mask = self._process_message_tokens(
-                    messages, i, i + 1, is_assistant=True, enable_thinking=enable_thinking, tools=tools
+                    messages,
+                    i,
+                    i + 1,
+                    is_assistant=True,
+                    enable_thinking=enable_thinking,
+                    tools=tools,
                 )
                 concat_tokens.extend(tokens)
                 concat_loss_mask.extend(loss_mask)
@@ -304,10 +313,18 @@ class MultiTurnSFTDataset(Dataset):
         sequence_length = input_ids.shape[0]
         if sequence_length < self.max_length:
             # Pad sequences
-            pad_token_id = self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else 0
-            padded_input_ids = torch.full((self.max_length - sequence_length,), pad_token_id, dtype=input_ids.dtype)
-            padded_attention_mask = torch.zeros((self.max_length - sequence_length,), dtype=attention_mask.dtype)
-            padded_loss_mask = torch.zeros((self.max_length - sequence_length,), dtype=loss_mask.dtype)
+            pad_token_id = (
+                self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else 0
+            )
+            padded_input_ids = torch.full(
+                (self.max_length - sequence_length,), pad_token_id, dtype=input_ids.dtype
+            )
+            padded_attention_mask = torch.zeros(
+                (self.max_length - sequence_length,), dtype=attention_mask.dtype
+            )
+            padded_loss_mask = torch.zeros(
+                (self.max_length - sequence_length,), dtype=loss_mask.dtype
+            )
 
             input_ids = torch.cat((input_ids, padded_input_ids))
             attention_mask = torch.cat((attention_mask, padded_attention_mask))

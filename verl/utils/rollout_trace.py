@@ -102,7 +102,9 @@ class RolloutTraceConfig:
 
 
 @contextlib.contextmanager
-def rollout_trace_attr(sample_index=None, step=None, rollout_n=None, name="rollout_trace", validate=False):
+def rollout_trace_attr(
+    sample_index=None, step=None, rollout_n=None, name="rollout_trace", validate=False
+):
     """A context manager to add attributes to a trace for the configured backend."""
     backend = RolloutTraceConfig.get_backend()
     attributes = {}
@@ -152,16 +154,24 @@ def rollout_trace_op(func):
         del inputs["self"]
 
         async def add_token2text(self, result):
-            if hasattr(result, "prompt_ids") and hasattr(self, "tokenizer") and hasattr(self.tokenizer, "decode"):
+            if (
+                hasattr(result, "prompt_ids")
+                and hasattr(self, "tokenizer")
+                and hasattr(self.tokenizer, "decode")
+            ):
                 _result = vars(result)
                 loop = asyncio.get_running_loop()
                 if hasattr(result, "prompt_ids"):
-                    prompt_text = await loop.run_in_executor(None, self.tokenizer.decode, result.prompt_ids)
+                    prompt_text = await loop.run_in_executor(
+                        None, self.tokenizer.decode, result.prompt_ids
+                    )
                     _result["prompt_text"] = prompt_text
                     result.prompt_text = prompt_text
 
                 if hasattr(result, "response_ids"):
-                    response_text = await loop.run_in_executor(None, self.tokenizer.decode, result.response_ids)
+                    response_text = await loop.run_in_executor(
+                        None, self.tokenizer.decode, result.response_ids
+                    )
                     _result["response_text"] = response_text
                     result.response_text = response_text
                 return _result
@@ -172,7 +182,9 @@ def rollout_trace_op(func):
             from weave.trace.context import call_context
 
             cur_attributes = {**call_context.call_attributes.get()}
-            call = tracer.create_call(op=func.__qualname__, inputs=inputs, attributes=cur_attributes)
+            call = tracer.create_call(
+                op=func.__qualname__, inputs=inputs, attributes=cur_attributes
+            )
             try:
                 result = await func(self, *args, **kwargs)
 
@@ -221,7 +233,9 @@ def rollout_trace_op(func):
             from weave.trace.context import call_context
 
             cur_attributes = {**call_context.call_attributes.get()}
-            call = tracer.create_call(op=func.__qualname__, inputs=inputs, attributes=cur_attributes)
+            call = tracer.create_call(
+                op=func.__qualname__, inputs=inputs, attributes=cur_attributes
+            )
             try:
                 result = func(self, *args, **kwargs)
                 tracer.finish_call(call, output=result)

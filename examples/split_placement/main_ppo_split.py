@@ -37,7 +37,9 @@ def _select_rm_score_fn(data_source):
 class RewardManager:
     def __init__(self, tokenizer, num_examine) -> None:
         self.tokenizer = tokenizer
-        self.num_examine = num_examine  # the number of batches of decoded responses to print to the console
+        self.num_examine = (
+            num_examine  # the number of batches of decoded responses to print to the console
+        )
 
     def __call__(self, data: DataProto, return_dict: bool = False):
         """We will expand this function gradually based on the available datasets"""
@@ -152,12 +154,14 @@ def main_task(config):
     critic_pool_id = "critic_pool"
     if config.trainer.nnodes // 2 == 0 and config.trainer.n_gpus_per_node // 2 > 0:
         resource_pool_spec = {
-            actor_rollout_ref_pool_id: [config.trainer.n_gpus_per_node // 2] * config.trainer.nnodes,
+            actor_rollout_ref_pool_id: [config.trainer.n_gpus_per_node // 2]
+            * config.trainer.nnodes,
             critic_pool_id: [config.trainer.n_gpus_per_node // 2] * config.trainer.nnodes,
         }
     else:
         resource_pool_spec = {
-            actor_rollout_ref_pool_id: [config.trainer.n_gpus_per_node] * (config.trainer.nnodes // 2),
+            actor_rollout_ref_pool_id: [config.trainer.n_gpus_per_node]
+            * (config.trainer.nnodes // 2),
             critic_pool_id: [config.trainer.n_gpus_per_node] * (config.trainer.nnodes // 2),
         }
     print(f"resource_pool_spec: {resource_pool_spec}")
@@ -192,7 +196,9 @@ def main_task(config):
     # Note that we always use function-based RM for validation
     val_reward_fn = RewardManager(tokenizer=tokenizer, num_examine=1)
 
-    resource_pool_manager = ResourcePoolManager(resource_pool_spec=resource_pool_spec, mapping=mapping)
+    resource_pool_manager = ResourcePoolManager(
+        resource_pool_spec=resource_pool_spec, mapping=mapping
+    )
 
     RayPPOTrainer.fit = fit
     trainer = RayPPOTrainer(

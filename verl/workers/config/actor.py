@@ -116,14 +116,19 @@ class ActorConfig(BaseConfig):
         """Validate actor configuration parameters."""
         assert self.strategy != MISSING
         if not self.use_dynamic_bsz:
-            if self.ppo_micro_batch_size is not None and self.ppo_micro_batch_size_per_gpu is not None:
+            if (
+                self.ppo_micro_batch_size is not None
+                and self.ppo_micro_batch_size_per_gpu is not None
+            ):
                 raise ValueError(
                     "[actor] You have set both 'actor.ppo_micro_batch_size' AND 'actor.ppo_micro_batch_size_per_gpu'. "
                     "Please remove 'actor.ppo_micro_batch_size' because only '*_ppo_micro_batch_size_per_gpu' is "
                     "supported (the former is deprecated)."
                 )
             else:
-                assert not (self.ppo_micro_batch_size is None and self.ppo_micro_batch_size_per_gpu is None), (
+                assert not (
+                    self.ppo_micro_batch_size is None and self.ppo_micro_batch_size_per_gpu is None
+                ), (
                     "[actor] Please set at least one of 'actor.ppo_micro_batch_size' or "
                     "'actor.ppo_micro_batch_size_per_gpu' if use_dynamic_bsz is not enabled."
                 )
@@ -166,7 +171,9 @@ class ActorConfig(BaseConfig):
         param_per_gpu = f"{param}_per_gpu"
 
         if mbs is None and mbs_per_gpu is None:
-            raise ValueError(f"[{name}] Please set at least one of '{name}.{param}' or '{name}.{param_per_gpu}'.")
+            raise ValueError(
+                f"[{name}] Please set at least one of '{name}.{param}' or '{name}.{param_per_gpu}'."
+            )
 
         if mbs is not None and mbs_per_gpu is not None:
             raise ValueError(

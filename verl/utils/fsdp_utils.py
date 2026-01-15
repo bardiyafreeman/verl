@@ -33,10 +33,20 @@ from transformers.trainer_pt_utils import get_module_class_from_name
 from verl.utils.device import get_device_id, get_device_name, get_torch_device
 
 if version.parse(torch.__version__) >= version.parse("2.6"):
-    from torch.distributed.fsdp import CPUOffloadPolicy, FSDPModule, MixedPrecisionPolicy, fully_shard
+    from torch.distributed.fsdp import (
+        CPUOffloadPolicy,
+        FSDPModule,
+        MixedPrecisionPolicy,
+        fully_shard,
+    )
     from torch.distributed.tensor import Shard
 elif version.parse(torch.__version__) >= version.parse("2.4"):
-    from torch.distributed._composable.fsdp import CPUOffloadPolicy, FSDPModule, MixedPrecisionPolicy, fully_shard
+    from torch.distributed._composable.fsdp import (
+        CPUOffloadPolicy,
+        FSDPModule,
+        MixedPrecisionPolicy,
+        fully_shard,
+    )
 else:
     fully_shard, MixedPrecisionPolicy, FSDPModule, CPUOffloadPolicy = None, None, None, None
 
@@ -54,9 +64,13 @@ def get_init_weight_context_manager(use_meta_tensor=True, mesh: DeviceMesh = Non
     cpu_init_weights = lambda: torch.device("cpu")
     if use_meta_tensor:
         if mesh is None:
-            init_context = init_empty_weights if torch.distributed.get_rank() != 0 else cpu_init_weights
+            init_context = (
+                init_empty_weights if torch.distributed.get_rank() != 0 else cpu_init_weights
+            )
         else:
-            init_context = init_empty_weights if mesh.get_coordinate()[-1] != 0 else cpu_init_weights
+            init_context = (
+                init_empty_weights if mesh.get_coordinate()[-1] != 0 else cpu_init_weights
+            )
     else:
         init_context = cpu_init_weights
     return init_context
@@ -321,7 +335,8 @@ def parallel_init_module_fn(module: torch.nn.Module, shard_states: dict[str, tor
 
     state2fqn = {}
     for name, state in itertools.chain(
-        module.named_parameters(remove_duplicate=False), module.named_buffers(remove_duplicate=False)
+        module.named_parameters(remove_duplicate=False),
+        module.named_buffers(remove_duplicate=False),
     ):
         state2fqn.setdefault(state, []).append(name)
     # remove standalone parameters and buffers
@@ -333,7 +348,9 @@ def parallel_init_module_fn(module: torch.nn.Module, shard_states: dict[str, tor
         assert param_name in shard_states, f"{param_name} not loaded"
         device = get_device_id()
         if is_param:
-            param = torch.nn.Parameter(torch.empty_like(state.data, device=device), requires_grad=state.requires_grad)
+            param = torch.nn.Parameter(
+                torch.empty_like(state.data, device=device), requires_grad=state.requires_grad
+            )
         else:  # buffer
             param = torch.empty_like(state.data, device=device)
         loaded = shard_states[param_name]
@@ -349,7 +366,9 @@ def parallel_init_module_fn(module: torch.nn.Module, shard_states: dict[str, tor
         return param
 
     def init_fn(sub_mod: torch.nn.Module, recurse: bool = True):
-        param_and_buffers = tuple(sub_mod.named_parameters(recurse=False)) + tuple(sub_mod.named_buffers(recurse=False))
+        param_and_buffers = tuple(sub_mod.named_parameters(recurse=False)) + tuple(
+            sub_mod.named_buffers(recurse=False)
+        )
         # param_and_buffers = sorted(sub_mod.named_parameters(recurse=False), key=lambda x: x[0])
         for name, state in param_and_buffers:
             if not state.is_meta:
@@ -406,7 +425,9 @@ def get_fsdp_state_ctx(model, state_type, state_cfg, optim_cfg):
         return nullcontext()
 
 
-def get_fsdp_full_state_dict(model: torch.nn.Module, offload_to_cpu: bool = True, rank0_only: bool = True):
+def get_fsdp_full_state_dict(
+    model: torch.nn.Module, offload_to_cpu: bool = True, rank0_only: bool = True
+):
     """
     Get the full state dict from an FSDP model.
 
@@ -424,9 +445,14 @@ def get_fsdp_full_state_dict(model: torch.nn.Module, offload_to_cpu: bool = True
     if fsdp_version(model) == 1:
         from torch.distributed.fsdp import FullStateDictConfig, StateDictType
 
-        state_dict_config = FullStateDictConfig(offload_to_cpu=offload_to_cpu, rank0_only=rank0_only)
+        state_dict_config = FullStateDictConfig(
+            offload_to_cpu=offload_to_cpu, rank0_only=rank0_only
+        )
         with get_fsdp_state_ctx(
-            model, state_type=StateDictType.FULL_STATE_DICT, state_cfg=state_dict_config, optim_cfg=None
+            model,
+            state_type=StateDictType.FULL_STATE_DICT,
+            state_cfg=state_dict_config,
+            optim_cfg=None,
         ):
             state_dict = model.state_dict()
         return state_dict
@@ -442,7 +468,9 @@ def get_fsdp_full_state_dict(model: torch.nn.Module, offload_to_cpu: bool = True
         raise NotImplementedError(f"Unknown FSDP version {fsdp_version}")
 
 
-def fsdp2_load_full_state_dict(model: torch.nn.Module, full_state: dict, device_mesh=None, cpu_offload=None):
+def fsdp2_load_full_state_dict(
+    model: torch.nn.Module, full_state: dict, device_mesh=None, cpu_offload=None
+):
     """
     Loads the full state dict (could be only on rank 0) into the sharded model. This is done by broadcasting the
     parameters from rank 0 to all other ranks. This function modifies the model in-place.
@@ -457,7 +485,10 @@ def fsdp2_load_full_state_dict(model: torch.nn.Module, full_state: dict, device_
     else:
         # official torch 2.6.0 set_model_state_dict API leads to OOM
         # use torch 2.7.0 copy from verl/third_party/torch/distributed/checkpoint
-        from verl.third_party.torch.distributed.checkpoint.state_dict import StateDictOptions, set_model_state_dict
+        from verl.third_party.torch.distributed.checkpoint.state_dict import (
+            StateDictOptions,
+            set_model_state_dict,
+        )
 
     # To broadcast, it needs to be instantiated in the GPU.
     if dist.get_rank() == 0:
@@ -466,7 +497,9 @@ def fsdp2_load_full_state_dict(model: torch.nn.Module, full_state: dict, device_
         model = model.to_empty(device=get_device_id())
 
     cpu_offload = cpu_offload is not None
-    options = StateDictOptions(full_state_dict=True, cpu_offload=cpu_offload, broadcast_from_rank0=True)
+    options = StateDictOptions(
+        full_state_dict=True, cpu_offload=cpu_offload, broadcast_from_rank0=True
+    )
     set_model_state_dict(model, full_state, options=options)
 
     # rotary_emb is not in state_dict, so we need to broadcast it manually
@@ -481,7 +514,9 @@ def fsdp2_load_full_state_dict(model: torch.nn.Module, full_state: dict, device_
 
 def apply_fsdp2(model, fsdp_kwargs, config):
     """model: AutoModelForCausalLM"""
-    assert CPUOffloadPolicy is not None, "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
+    assert (
+        CPUOffloadPolicy is not None
+    ), "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
 
     default_transformer_cls_names_to_wrap = getattr(model, "_no_split_modules", None)
     fsdp_transformer_layer_cls_to_wrap = config.get("wrap_policy", {}).get(
@@ -491,7 +526,10 @@ def apply_fsdp2(model, fsdp_kwargs, config):
     if isinstance(fsdp_transformer_layer_cls_to_wrap, str):
         fsdp_transformer_layer_cls_to_wrap = [fsdp_transformer_layer_cls_to_wrap]
 
-    assert len(fsdp_transformer_layer_cls_to_wrap) > 0 and fsdp_transformer_layer_cls_to_wrap[0] is not None
+    assert (
+        len(fsdp_transformer_layer_cls_to_wrap) > 0
+        and fsdp_transformer_layer_cls_to_wrap[0] is not None
+    )
 
     modules = []
     for name, module in model.named_modules():
@@ -523,7 +561,9 @@ def get_shard_placement_fn(fsdp_size):
     return shard_placement_fn
 
 
-def fsdp2_clip_grad_norm_(parameters, max_norm, norm_type=2.0, error_if_nonfinite=False, foreach=None):
+def fsdp2_clip_grad_norm_(
+    parameters, max_norm, norm_type=2.0, error_if_nonfinite=False, foreach=None
+):
     """torch.nn.utils.clip_grad_norm_ cann't run on cpu parameter DTensor"""
     from torch.nn.utils.clip_grad import _clip_grads_with_norm_, _get_total_norm
 
@@ -566,11 +606,15 @@ def layered_summon_lora_params(fsdp_module) -> OrderedDict:
                 continue
             if fsdp_version(submodule) > 0:
                 with FSDP.summon_full_params(submodule, writeback=False):
-                    sub_lora_params = get_peft_model_state_dict(peft_model, state_dict=submodule.state_dict())
+                    sub_lora_params = get_peft_model_state_dict(
+                        peft_model, state_dict=submodule.state_dict()
+                    )
                     sub_lora_params = {
-                        f"{prefix}.{name}": param.full_tensor().detach().cpu()
-                        if hasattr(param, "full_tensor")
-                        else param.detach().cpu()
+                        f"{prefix}.{name}": (
+                            param.full_tensor().detach().cpu()
+                            if hasattr(param, "full_tensor")
+                            else param.detach().cpu()
+                        )
                         for name, param in sub_lora_params.items()
                     }
                     lora_params.update(sub_lora_params)

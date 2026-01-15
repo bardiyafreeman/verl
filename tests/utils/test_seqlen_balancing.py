@@ -31,7 +31,10 @@ def test_seqlen_balancing():
     input_ids = torch.randint(low=0, high=10, size=(20, 100))
 
     attention_mask = create_random_mask(
-        input_ids=input_ids, max_ratio_of_left_padding=0.1, max_ratio_of_valid_token=0.9, min_ratio_of_valid_token=0.5
+        input_ids=input_ids,
+        max_ratio_of_left_padding=0.1,
+        max_ratio_of_valid_token=0.9,
+        min_ratio_of_valid_token=0.5,
     )
     data = {"input_ids": input_ids, "attention_mask": attention_mask}
     dataproto = DataProto.from_single_dict(data)
@@ -50,7 +53,10 @@ def test_dynamic_batch():
     input_ids = torch.randint(low=0, high=10, size=(20, 100))
 
     attention_mask = create_random_mask(
-        input_ids=input_ids, max_ratio_of_left_padding=0.1, max_ratio_of_valid_token=0.9, min_ratio_of_valid_token=0.5
+        input_ids=input_ids,
+        max_ratio_of_left_padding=0.1,
+        max_ratio_of_valid_token=0.9,
+        min_ratio_of_valid_token=0.5,
     )
     data = {"input_ids": input_ids, "attention_mask": attention_mask}
     dataproto = DataProto.from_single_dict(data)
@@ -142,7 +148,9 @@ def test_dataproto_split_uneven():
 
     reconstructed = DataProto.concat(splits)
     torch.testing.assert_close(reconstructed.batch["input_ids"], dataproto.batch["input_ids"])
-    torch.testing.assert_close(reconstructed.batch["attention_mask"], dataproto.batch["attention_mask"])
+    torch.testing.assert_close(
+        reconstructed.batch["attention_mask"], dataproto.batch["attention_mask"]
+    )
 
     # Test split with size equal to length (should create one chunk)
     splits = dataproto.split(10)
@@ -174,7 +182,8 @@ def test_dataproto_split_uneven():
     # Verify non-tensor data integrity
     reconstructed = DataProto.concat(splits)
     np.testing.assert_array_equal(
-        reconstructed.non_tensor_batch["labels"], dataproto_with_non_tensor.non_tensor_batch["labels"]
+        reconstructed.non_tensor_batch["labels"],
+        dataproto_with_non_tensor.non_tensor_batch["labels"],
     )
 
 

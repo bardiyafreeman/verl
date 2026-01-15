@@ -26,7 +26,11 @@ from vllm import SamplingParams
 from vllm.config import CompilationConfig, CompilationLevel
 from vllm.engine.arg_utils import AsyncEngineArgs
 from vllm.entrypoints.logger import RequestLogger
-from vllm.entrypoints.openai.protocol import ChatCompletionRequest, ChatCompletionResponse, ErrorResponse
+from vllm.entrypoints.openai.protocol import (
+    ChatCompletionRequest,
+    ChatCompletionResponse,
+    ErrorResponse,
+)
 from vllm.entrypoints.openai.serving_chat import OpenAIServingChat
 from vllm.entrypoints.openai.serving_models import BaseModelPath, OpenAIServingModels
 from vllm.inputs import TokensPrompt
@@ -50,14 +54,21 @@ def _get_model_runner_workers(vllm_config, init_ray: bool = True):
         f"instance_id: {vllm_config.instance_id} must be in the format of "
         f"<namespace>:<wg_prefix>:<vllm_dp_size>:<vllm_dp_rank>."
     )
-    namespace, wg_prefix, vllm_dp_size, vllm_dp_rank = fields[0], fields[1], int(fields[2]), int(fields[3])
+    namespace, wg_prefix, vllm_dp_size, vllm_dp_rank = (
+        fields[0],
+        fields[1],
+        int(fields[2]),
+        int(fields[3]),
+    )
 
     # Make sure subprocess in same namespace as parent actor.
     # actor name format: {name_prefix}WorkerDict_{pg_idx}:{local_rank}
     if init_ray:
         ray.init(namespace=namespace)
     actor_names = [
-        actor_name for actor_name in ray.util.list_named_actors() if actor_name.startswith(f"{wg_prefix}WorkerDict")
+        actor_name
+        for actor_name in ray.util.list_named_actors()
+        if actor_name.startswith(f"{wg_prefix}WorkerDict")
     ]
 
     vllm_tp_size = vllm_config.parallel_config.tensor_parallel_size
@@ -117,7 +128,10 @@ class ExternalRayDistributedExecutor(Executor):
 
         # ~3ms overhead per schedule step due to SchedulerOutput/ModelRunnerOutput serialization/deserialization.
         outputs = ray.get(
-            [worker.execute_method.remote(sent_method, *args, **(kwargs or {})) for worker in self.workers]
+            [
+                worker.execute_method.remote(sent_method, *args, **(kwargs or {}))
+                for worker in self.workers
+            ]
         )
         return outputs
 
@@ -220,7 +234,11 @@ class AsyncvLLMServer(AsyncServerBase):
 
         tensor_parallel_size = config.get("tensor_model_parallel_size", 1)
         max_num_batched_tokens = config.get("max_num_batched_tokens", 8192)
-        max_model_len = config.max_model_len if config.max_model_len else config.prompt_length + config.response_length
+        max_model_len = (
+            config.max_model_len
+            if config.max_model_len
+            else config.prompt_length + config.response_length
+        )
         self.max_model_len = int(max_model_len)
 
         # Override default generation config from hugging face model config,
@@ -251,10 +269,13 @@ class AsyncvLLMServer(AsyncServerBase):
         if not config.enforce_eager and cudagraph_capture_sizes:
             if isinstance(cudagraph_capture_sizes, ListConfig):
                 compilation_config["compilation_config"] = CompilationConfig(
-                    level=CompilationLevel.PIECEWISE, cudagraph_capture_sizes=cudagraph_capture_sizes
+                    level=CompilationLevel.PIECEWISE,
+                    cudagraph_capture_sizes=cudagraph_capture_sizes,
                 )
             else:
-                logger.warning(f"cudagraph_capture_sizes must be a list, but got {cudagraph_capture_sizes}")
+                logger.warning(
+                    f"cudagraph_capture_sizes must be a list, but got {cudagraph_capture_sizes}"
+                )
 
         engine_kwargs = config.get("engine_kwargs", {}).get("vllm", {}) or {}
 
@@ -307,12 +328,16 @@ class AsyncvLLMServer(AsyncServerBase):
         )
 
         # used for Qwen2.5-VL
-        self.processor = hf_processor(local_path, trust_remote_code=trust_remote_code, use_fast=True)
+        self.processor = hf_processor(
+            local_path, trust_remote_code=trust_remote_code, use_fast=True
+        )
 
     def _create_engine_config(self, engine_args: AsyncEngineArgs):
         vllm_config = engine_args.create_engine_config()
         namespace = ray.get_runtime_context().namespace
-        vllm_config.instance_id = f"{namespace}:{self.wg_prefix}:{self.vllm_dp_size}:{self.vllm_dp_rank}"
+        vllm_config.instance_id = (
+            f"{namespace}:{self.wg_prefix}:{self.vllm_dp_size}:{self.vllm_dp_rank}"
+        )
 
         # VERL_VLLM_ZMQ_ADDRESSES
         if engine_args.distributed_executor_backend == ExternalZeroMQDistributedExecutor:
@@ -351,9 +376,12 @@ class AsyncvLLMServer(AsyncServerBase):
         sampling_params = SamplingParams(max_tokens=max_tokens, **sampling_params)
         prompt_ids = _qwen2_5_vl_dedup_image_tokens(prompt_ids, self.processor)
         prompt = TokensPrompt(
-            prompt_token_ids=prompt_ids, multi_modal_data={"image": image_data} if image_data else None
+            prompt_token_ids=prompt_ids,
+            multi_modal_data={"image": image_data} if image_data else None,
         )
-        generator = self.engine.generate(prompt=prompt, sampling_params=sampling_params, request_id=request_id)
+        generator = self.engine.generate(
+            prompt=prompt, sampling_params=sampling_params, request_id=request_id
+        )
 
         # Get final response
         final_res: Optional[RequestOutput] = None
@@ -385,7 +413,10 @@ def _qwen2_5_vl_dedup_image_tokens(prompt_ids: list[int], processor):
     <|vision_start|><|image_pad|><|vision_end|>
     ```
     """
-    if processor is not None and "Qwen2VLImageProcessor" in processor.image_processor.__class__.__name__:
+    if (
+        processor is not None
+        and "Qwen2VLImageProcessor" in processor.image_processor.__class__.__name__
+    ):
         prompt_ids = np.array(prompt_ids)
 
         # Create a mask where True indicates elements to keep

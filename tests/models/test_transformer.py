@@ -48,7 +48,9 @@ def test_hf_casual_models():
                 config=config, torch_dtype=torch.bfloat16, attn_implementation="flash_attention_2"
             )
             model = model.to(device="cuda")
-        input_ids = torch.randint(low=0, high=config.vocab_size, size=(batch_size, seqlen), device="cuda")
+        input_ids = torch.randint(
+            low=0, high=config.vocab_size, size=(batch_size, seqlen), device="cuda"
+        )
         attention_mask = create_random_mask(
             input_ids=input_ids,
             max_ratio_of_left_padding=0.1,
@@ -75,7 +77,10 @@ def test_hf_casual_models():
         ).logits  # (1, total_nnz, vocab_size)
 
         origin_logits = model(
-            input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids, use_cache=False
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            position_ids=position_ids,
+            use_cache=False,
         ).logits
         origin_logits_rmpad, origin_logits_indices, *_ = unpad_input(origin_logits, attention_mask)
 
@@ -120,7 +125,9 @@ def test_hf_value_models():
                 config=config, torch_dtype=torch.bfloat16, attn_implementation="flash_attention_2"
             )
             model = model.to(device="cuda")
-        input_ids = torch.randint(low=0, high=config.vocab_size, size=(batch_size, seqlen), device="cuda")
+        input_ids = torch.randint(
+            low=0, high=config.vocab_size, size=(batch_size, seqlen), device="cuda"
+        )
         attention_mask = create_random_mask(
             input_ids=input_ids,
             max_ratio_of_left_padding=0.1,
@@ -142,7 +149,10 @@ def test_hf_value_models():
         ).transpose(0, 1)
 
         origin_logits = model(
-            input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids, use_cache=False
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            position_ids=position_ids,
+            use_cache=False,
         ).logits
 
         # input with input_ids_rmpad and postition_ids to enable flash attention varlen

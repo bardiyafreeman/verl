@@ -38,7 +38,9 @@ async def initialize_mcp_tool(tool_cls, tool_config) -> list:
 
     tool_list = []
     mcp_servers_config_path = tool_config.mcp.mcp_servers_config_path
-    tool_selected_list = tool_config.mcp.tool_selected_list if "tool_selected_list" in tool_config.mcp else None
+    tool_selected_list = (
+        tool_config.mcp.tool_selected_list if "tool_selected_list" in tool_config.mcp else None
+    )
     await ClientManager.initialize(mcp_servers_config_path, tool_config.config.rate_limit)
     # Wait for MCP client to be ready
     max_retries = 10
@@ -87,7 +89,9 @@ def initialize_tools_from_config(tools_config_file):
     # loop may already exist in new async architecture while retaining
     # backwards compatibility
     tmp_event_loop = asyncio.new_event_loop()
-    thread = threading.Thread(target=tmp_event_loop.run_forever, name="mcp tool list fetcher", daemon=True)
+    thread = threading.Thread(
+        target=tmp_event_loop.run_forever, name="mcp tool list fetcher", daemon=True
+    )
 
     def run_coroutine(coroutine):
         if not thread.is_alive():
@@ -110,7 +114,9 @@ def initialize_tools_from_config(tools_config_file):
                     if tool_config.get("tool_schema", None) is None:
                         tool_schema = None
                     else:
-                        tool_schema_dict = OmegaConf.to_container(tool_config.tool_schema, resolve=True)
+                        tool_schema_dict = OmegaConf.to_container(
+                            tool_config.tool_schema, resolve=True
+                        )
                         tool_schema = OpenAIFunctionToolSchema.model_validate(tool_schema_dict)
                     tool = tool_cls(
                         config=OmegaConf.to_container(tool_config.config, resolve=True),

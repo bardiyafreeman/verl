@@ -48,7 +48,12 @@ class AsyncLLMServerManager:
     - Sticky session: send multi-turn chat completions to same server for automatic prefix caching
     """
 
-    def __init__(self, config: DictConfig, server_handles: list[ray.actor.ActorHandle], max_cache_size: int = 10000):
+    def __init__(
+        self,
+        config: DictConfig,
+        server_handles: list[ray.actor.ActorHandle],
+        max_cache_size: int = 10000,
+    ):
         """Initialize the AsyncLLMServerManager.
 
         Args:
@@ -192,7 +197,9 @@ class AgentLoopBase(ABC):
         self.loop = asyncio.get_running_loop()
 
     @classmethod
-    def init_class(cls, config: DictConfig, tokenizer: AutoTokenizer, processor: AutoProcessor, **kwargs):
+    def init_class(
+        cls, config: DictConfig, tokenizer: AutoTokenizer, processor: AutoProcessor, **kwargs
+    ):
         """This is used to do heavy initialization work that should shared across all instances. It's only called once.
 
         Args:
@@ -265,7 +272,9 @@ class AgentLoopWorker:
                 _agent_loop_registry[agent_loop_config.name] = agent_loop_config
         if self.config.actor_rollout_ref.model.get("custom_chat_template", None) is not None:
             if self.processor is not None:
-                self.processor.chat_template = self.config.actor_rollout_ref.model.custom_chat_template
+                self.processor.chat_template = (
+                    self.config.actor_rollout_ref.model.custom_chat_template
+                )
             self.tokenizer.chat_template = self.config.actor_rollout_ref.model.custom_chat_template
 
         trace_config = self.config.actor_rollout_ref.rollout.get("trace", {})
@@ -311,7 +320,9 @@ class AgentLoopWorker:
 
         # by default, we assume it's a single turn agent
         if "agent_name" not in batch.non_tensor_batch:
-            batch.non_tensor_batch["agent_name"] = np.array(["single_turn_agent"] * len(batch), dtype=object)
+            batch.non_tensor_batch["agent_name"] = np.array(
+                ["single_turn_agent"] * len(batch), dtype=object
+            )
 
         if "index" in batch.non_tensor_batch:
             index = batch.non_tensor_batch["index"]
@@ -325,7 +336,11 @@ class AgentLoopWorker:
         tasks = []
         for i in range(len(batch)):
             kwargs = {k: v[i] for k, v in batch.non_tensor_batch.items()}
-            tasks.append(asyncio.create_task(self._run_agent_loop(sampling_params, trajectory_info[i], **kwargs)))
+            tasks.append(
+                asyncio.create_task(
+                    self._run_agent_loop(sampling_params, trajectory_info[i], **kwargs)
+                )
+            )
         outputs = await asyncio.gather(*tasks)
 
         output = self._postprocess(outputs)
@@ -346,9 +361,9 @@ class AgentLoopWorker:
             validate=trajectory["validate"],
             name="agent_loop",
         ):
-            assert agent_name in _agent_loop_registry, (
-                f"Agent loop {agent_name} not registered, registered agent loops: {_agent_loop_registry.keys()}"
-            )
+            assert (
+                agent_name in _agent_loop_registry
+            ), f"Agent loop {agent_name} not registered, registered agent loops: {_agent_loop_registry.keys()}"
 
             agent_loop_config = _agent_loop_registry[agent_name]
             agent_loop = hydra.utils.instantiate(
@@ -412,7 +427,9 @@ class AgentLoopWorker:
                 response_mask_output["input_ids"] = response_mask_output["input_ids"].unsqueeze(0)
 
             response_mask = response_mask_output["input_ids"] * response_output["attention_mask"]
-            attention_mask = torch.cat([prompt_output["attention_mask"], response_output["attention_mask"]], dim=1)
+            attention_mask = torch.cat(
+                [prompt_output["attention_mask"], response_output["attention_mask"]], dim=1
+            )
             input_ids = torch.cat([prompt_output["input_ids"], response_output["input_ids"]], dim=1)
 
             # Handle multi-modal inputs and position_ids calculation
@@ -427,7 +444,9 @@ class AgentLoopWorker:
 
                 images = output.multi_modal_data.get("image", None)
                 current_text = self.tokenizer.decode(input_ids.squeeze(0), skip_special_tokens=True)
-                multi_modal_inputs = self.processor(text=[current_text], images=images, return_tensors="pt")
+                multi_modal_inputs = self.processor(
+                    text=[current_text], images=images, return_tensors="pt"
+                )
                 multi_modal_inputs.pop("input_ids", None)
                 multi_modal_inputs.pop("attention_mask", None)
 
@@ -446,7 +465,9 @@ class AgentLoopWorker:
                     video_grid_thw=video_grid_thw,
                     second_per_grid_ts=second_per_grid_ts,
                     attention_mask=attention_mask.squeeze(0),
-                ).unsqueeze(0)  # (1, 3, seq_len)
+                ).unsqueeze(
+                    0
+                )  # (1, 3, seq_len)
             else:
                 position_ids = compute_position_id_with_mask(attention_mask)  # (1, seq_len)
 
@@ -498,7 +519,9 @@ class AgentLoopWorker:
             non_tensor_batch["multi_modal_inputs"] = np.array(multi_modal_inputs_list, dtype=object)
 
         metrics = [input.metrics.model_dump() for input in inputs]
-        return DataProto(batch=batch, non_tensor_batch=non_tensor_batch, meta_info={"metrics": metrics})
+        return DataProto(
+            batch=batch, non_tensor_batch=non_tensor_batch, meta_info={"metrics": metrics}
+        )
 
 
 async def get_trajectory_info(step, index, validate):
@@ -519,7 +542,9 @@ async def get_trajectory_info(step, index, validate):
             rollout_n += 1
         else:
             rollout_n = 0
-        trajectory_info.append({"step": step, "sample_index": index[i], "rollout_n": rollout_n, "validate": validate})
+        trajectory_info.append(
+            {"step": step, "sample_index": index[i], "rollout_n": rollout_n, "validate": validate}
+        )
     return trajectory_info
 
 
@@ -554,7 +579,9 @@ class AgentLoopManager:
         )
         self.rollout_dp_size = self.worker_group.world_size // self.rollout_tp_size
         # Store the node IDs for the servers
-        self.server_node_ids = [workers_info[i * self.rollout_tp_size] for i in range(self.rollout_dp_size)]
+        self.server_node_ids = [
+            workers_info[i * self.rollout_tp_size] for i in range(self.rollout_dp_size)
+        ]
         assert len(workers_info) == self.worker_group.world_size
 
         self.async_llm_servers = [None] * self.rollout_dp_size
@@ -567,7 +594,9 @@ class AgentLoopManager:
                 rollout_backend_class=self.config.actor_rollout_ref.rollout.agent.custom_async_server.name,
             )
         else:
-            server_class = async_server_class(rollout_backend=self.config.actor_rollout_ref.rollout.name)
+            server_class = async_server_class(
+                rollout_backend=self.config.actor_rollout_ref.rollout.name
+            )
 
         # Start all server instances, restart if address already in use.
         unready_dp_ranks = set(range(self.rollout_dp_size))
@@ -580,7 +609,12 @@ class AgentLoopManager:
                         soft=False,
                     ),
                     name=f"async_llm_server_{rollout_dp_rank}",
-                ).remote(self.config, self.rollout_dp_size, rollout_dp_rank, self.worker_group.name_prefix)
+                ).remote(
+                    self.config,
+                    self.rollout_dp_size,
+                    rollout_dp_rank,
+                    self.worker_group.name_prefix,
+                )
                 for rollout_dp_rank in unready_dp_ranks
             }
 
@@ -592,7 +626,9 @@ class AgentLoopManager:
                     unready_dp_ranks.remove(rollout_dp_rank)
                 except Exception:
                     ray.kill(server)
-                    print(f"rollout server {rollout_dp_rank} failed, maybe address already in use, restarting...")
+                    print(
+                        f"rollout server {rollout_dp_rank} failed, maybe address already in use, restarting..."
+                    )
 
         # All server instances are ready, init AsyncLLM engine.
         ray.get([server.init_engine.remote() for server in self.async_llm_servers])
@@ -643,9 +679,13 @@ class AgentLoopManager:
         output.meta_info = {"timing": timing}
         return output
 
-    def _performance_metrics(self, metrics: list[list[dict[str, str]]], output: DataProto) -> dict[str, float]:
+    def _performance_metrics(
+        self, metrics: list[list[dict[str, str]]], output: DataProto
+    ) -> dict[str, float]:
         timing = {}
-        t_generate_sequences = np.array([metric["generate_sequences"] for chunk in metrics for metric in chunk])
+        t_generate_sequences = np.array(
+            [metric["generate_sequences"] for chunk in metrics for metric in chunk]
+        )
         t_tool_calls = np.array([metric["tool_calls"] for chunk in metrics for metric in chunk])
         timing["agent_loop/generate_sequences/min"] = t_generate_sequences.min()
         timing["agent_loop/generate_sequences/max"] = t_generate_sequences.max()

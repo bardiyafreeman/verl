@@ -67,7 +67,12 @@ from verl.workers.sharding_manager.fsdp_ulysses import FSDPUlyssesShardingManage
 if is_cuda_available:
     from flash_attn.bert_padding import index_first_axis, pad_input, rearrange, unpad_input
 elif is_npu_available:
-    from transformers.integrations.npu_flash_attention import index_first_axis, pad_input, rearrange, unpad_input
+    from transformers.integrations.npu_flash_attention import (
+        index_first_axis,
+        pad_input,
+        rearrange,
+        unpad_input,
+    )
 
 from ..base import BaseEngine, EngineRegistry
 from .utils import create_device_mesh, get_sharding_strategy
@@ -111,7 +116,9 @@ class FSDPEngine(BaseEngine):
         dp = world_size // self.ulysses_sequence_parallel_size
         if self.ulysses_sequence_parallel_size > 1:
             self.ulysses_device_mesh = init_device_mesh(
-                device_name, mesh_shape=(dp, self.ulysses_sequence_parallel_size), mesh_dim_names=["dp", "sp"]
+                device_name,
+                mesh_shape=(dp, self.ulysses_sequence_parallel_size),
+                mesh_dim_names=["dp", "sp"],
             )
 
         self.ulysses_sharding_manager = FSDPUlyssesShardingManager(self.ulysses_device_mesh)
@@ -122,7 +129,9 @@ class FSDPEngine(BaseEngine):
 
         # normalize config
         self.config.ppo_mini_batch_size *= self.config.rollout_n
-        self.config.ppo_mini_batch_size //= torch.distributed.get_world_size() // self.ulysses_sequence_parallel_size
+        self.config.ppo_mini_batch_size //= (
+            torch.distributed.get_world_size() // self.ulysses_sequence_parallel_size
+        )
         if self.config.ppo_micro_batch_size is not None:
             self.config.ppo_micro_batch_size //= (
                 torch.distributed.get_world_size() // self.ulysses_sequence_parallel_size
@@ -134,11 +143,15 @@ class FSDPEngine(BaseEngine):
             self.config.forward_micro_batch_size_per_gpu = self.config.forward_micro_batch_size
 
         if self.config.ppo_micro_batch_size_per_gpu is not None:
-            assert self.config.ppo_mini_batch_size % self.config.ppo_micro_batch_size_per_gpu == 0, (
+            assert (
+                self.config.ppo_mini_batch_size % self.config.ppo_micro_batch_size_per_gpu == 0
+            ), (
                 f"normalized ppo_mini_batch_size {self.config.ppo_mini_batch_size} should be divisible by "
                 f"ppo_micro_batch_size_per_gpu {self.config.ppo_micro_batch_size_per_gpu}"
             )
-            assert self.config.ppo_mini_batch_size // self.config.ppo_micro_batch_size_per_gpu > 0, (
+            assert (
+                self.config.ppo_mini_batch_size // self.config.ppo_micro_batch_size_per_gpu > 0
+            ), (
                 f"normalized ppo_mini_batch_size {self.config.ppo_mini_batch_size} should be larger than "
                 f"ppo_micro_batch_size_per_gpu {self.config.ppo_micro_batch_size_per_gpu}"
             )
@@ -186,8 +199,12 @@ class FSDPEngine(BaseEngine):
         # using random initialized model from any architecture. May not be the same as Actor.
 
         tokenizer_path = copy_to_local(config.model.tokenizer_path, use_shm=use_shm)
-        self.tokenizer = hf_tokenizer(tokenizer_path, trust_remote_code=config.model.get("trust_remote_code", False))
-        self.processor = hf_processor(tokenizer_path, trust_remote_code=config.model.get("trust_remote_code", False))
+        self.tokenizer = hf_tokenizer(
+            tokenizer_path, trust_remote_code=config.model.get("trust_remote_code", False)
+        )
+        self.processor = hf_processor(
+            tokenizer_path, trust_remote_code=config.model.get("trust_remote_code", False)
+        )
 
         if self.config.model.get("custom_chat_template", None) is not None:
             if self.processor is not None:
@@ -195,7 +212,9 @@ class FSDPEngine(BaseEngine):
             else:
                 self.tokenizer.chat_template = self.config.model.custom_chat_template
 
-        override_config = OmegaConf.to_container(OmegaConf.create(self.config.model.get("override_config", {})))
+        override_config = OmegaConf.to_container(
+            OmegaConf.create(self.config.model.get("override_config", {}))
+        )
         override_config_kwargs = {
             "bos_token_id": self.tokenizer.bos_token_id,
             "eos_token_id": self.tokenizer.eos_token_id,
@@ -247,7 +266,9 @@ class FSDPEngine(BaseEngine):
             module.to(torch_dtype)
 
             if config.model.get("enable_gradient_checkpointing", False):
-                module.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                module.gradient_checkpointing_enable(
+                    gradient_checkpointing_kwargs={"use_reentrant": False}
+                )
 
         if self._is_lora:
             print("Applying LoRA to the module")
@@ -271,14 +292,20 @@ class FSDPEngine(BaseEngine):
         mixed_precision_config = fsdp_config.get("mixed_precision", None)
         if mixed_precision_config is not None:
             param_dtype = PrecisionType.to_dtype(mixed_precision_config.get("param_dtype", "bf16"))
-            reduce_dtype = PrecisionType.to_dtype(mixed_precision_config.get("reduce_dtype", "fp32"))
-            buffer_dtype = PrecisionType.to_dtype(mixed_precision_config.get("buffer_dtype", "fp32"))
+            reduce_dtype = PrecisionType.to_dtype(
+                mixed_precision_config.get("reduce_dtype", "fp32")
+            )
+            buffer_dtype = PrecisionType.to_dtype(
+                mixed_precision_config.get("buffer_dtype", "fp32")
+            )
         else:
             param_dtype = torch.bfloat16
             reduce_dtype = torch.float32
             buffer_dtype = torch.float32
 
-        mixed_precision = MixedPrecision(param_dtype=param_dtype, reduce_dtype=reduce_dtype, buffer_dtype=buffer_dtype)
+        mixed_precision = MixedPrecision(
+            param_dtype=param_dtype, reduce_dtype=reduce_dtype, buffer_dtype=buffer_dtype
+        )
 
         auto_wrap_policy = get_fsdp_wrap_policy(
             module=module,
@@ -307,7 +334,9 @@ class FSDPEngine(BaseEngine):
                 cpu_offload=None,
             )
         elif config.strategy == "fsdp2":
-            assert CPUOffloadPolicy is not None, "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
+            assert (
+                CPUOffloadPolicy is not None
+            ), "PyTorch version >= 2.4 is required for using fully_shard API (FSDP2)"
             mp_policy = MixedPrecisionPolicy(
                 param_dtype=param_dtype, reduce_dtype=reduce_dtype, cast_forward_inputs=True
             )
@@ -352,13 +381,20 @@ class FSDPEngine(BaseEngine):
         if self.rank == 0:
             print(f"Total steps: {total_steps}, num_warmup_steps: {num_warmup_steps}")
 
-        from verl.utils.torch_functional import get_constant_schedule_with_warmup, get_cosine_schedule_with_warmup
+        from verl.utils.torch_functional import (
+            get_constant_schedule_with_warmup,
+            get_cosine_schedule_with_warmup,
+        )
 
         if warmup_style == "constant":
-            lr_scheduler = get_constant_schedule_with_warmup(optimizer=optimizer, num_warmup_steps=num_warmup_steps)
+            lr_scheduler = get_constant_schedule_with_warmup(
+                optimizer=optimizer, num_warmup_steps=num_warmup_steps
+            )
         elif warmup_style == "cosine":
             lr_scheduler = get_cosine_schedule_with_warmup(
-                optimizer=optimizer, num_warmup_steps=num_warmup_steps, num_training_steps=total_steps
+                optimizer=optimizer,
+                num_warmup_steps=num_warmup_steps,
+                num_training_steps=total_steps,
             )
         else:
             raise NotImplementedError(f"Warmup style {warmup_style} is not supported")
@@ -426,7 +462,9 @@ class FSDPEngine(BaseEngine):
                 # unpad the position_ids to align the rotary
                 if position_ids.dim() == 3:
                     position_ids_rmpad = (
-                        index_first_axis(rearrange(position_ids, "c b s ... -> (b s) c ..."), indices)
+                        index_first_axis(
+                            rearrange(position_ids, "c b s ... -> (b s) c ..."), indices
+                        )
                         .transpose(0, 1)
                         .unsqueeze(1)
                     )  # (3, bsz, seqlen) -> (3, 1, bsz * seqlen)
@@ -438,7 +476,9 @@ class FSDPEngine(BaseEngine):
                 # pad and slice the inputs if sp > 1
                 if self.ulysses_sequence_parallel_size > 1:
                     input_ids_rmpad, position_ids_rmpad, pad_size = ulysses_pad_and_slice_inputs(
-                        input_ids_rmpad, position_ids_rmpad, sp_size=self.ulysses_sequence_parallel_size
+                        input_ids_rmpad,
+                        position_ids_rmpad,
+                        sp_size=self.ulysses_sequence_parallel_size,
                     )
 
                 # only pass input_ids and position_ids to enable flash_attn_varlen
@@ -464,7 +504,9 @@ class FSDPEngine(BaseEngine):
                     )
 
                 # pad it back
-                preds = pad_input(preds_rmpad, indices=indices, batch=batch, seqlen=seqlen).squeeze(-1)
+                preds = pad_input(preds_rmpad, indices=indices, batch=batch, seqlen=seqlen).squeeze(
+                    -1
+                )
             else:
                 preds = self.module(
                     input_ids=input_ids,
@@ -507,11 +549,15 @@ class FSDPEngine(BaseEngine):
         if has_multi_modal_inputs:
             num_micro_batches = data.batch.batch_size[0] // micro_batch_size
             non_tensor_select_keys = ["multi_modal_inputs"]
-            micro_batches = data.select(select_keys, non_tensor_select_keys).chunk(num_micro_batches)
+            micro_batches = data.select(select_keys, non_tensor_select_keys).chunk(
+                num_micro_batches
+            )
         elif use_dynamic_bsz:
             # split using dynamic bsz
             max_token_len = data.meta_info["max_token_len"] * self.ulysses_sequence_parallel_size
-            micro_batches, indices = rearrange_micro_batches(batch=batch, max_token_len=max_token_len)
+            micro_batches, indices = rearrange_micro_batches(
+                batch=batch, max_token_len=max_token_len
+            )
         else:
             micro_batches = batch.split(micro_batch_size)
 
@@ -566,11 +612,19 @@ class FSDPEngine(BaseEngine):
         select_keys = ["input_ids", "responses", "response_mask", "attention_mask", "position_ids"]
         if "multi_modal_inputs" in mini_batch:
             non_tensor_select_keys = ["multi_modal_inputs"]
-            num_micro_batches = mini_batch.batch.batch_size[0] // self.config.ppo_micro_batch_size_per_gpu
-            micro_batches = mini_batch.select(select_keys, non_tensor_select_keys).chunk(num_micro_batches)
+            num_micro_batches = (
+                mini_batch.batch.batch_size[0] // self.config.ppo_micro_batch_size_per_gpu
+            )
+            micro_batches = mini_batch.select(select_keys, non_tensor_select_keys).chunk(
+                num_micro_batches
+            )
         elif self.config.use_dynamic_bsz:
-            max_token_len = self.config.ppo_max_token_len_per_gpu * self.ulysses_sequence_parallel_size
-            micro_batches, _ = rearrange_micro_batches(batch=mini_batch, max_token_len=max_token_len)
+            max_token_len = (
+                self.config.ppo_max_token_len_per_gpu * self.ulysses_sequence_parallel_size
+            )
+            micro_batches, _ = rearrange_micro_batches(
+                batch=mini_batch, max_token_len=max_token_len
+            )
         else:
             micro_batches = mini_batch.split(self.config.ppo_micro_batch_size_per_gpu)
 
@@ -578,9 +632,14 @@ class FSDPEngine(BaseEngine):
         for micro_batch in micro_batches:
             # Support all devices
             if isinstance(micro_batch, DataProto):
-                micro_batch = {**micro_batch.batch.to(get_device_id()), **micro_batch.non_tensor_batch}
+                micro_batch = {
+                    **micro_batch.batch.to(get_device_id()),
+                    **micro_batch.non_tensor_batch,
+                }
             else:
-                micro_batch = micro_batch.to(get_device_id())  # critic device is cpu when using offload
+                micro_batch = micro_batch.to(
+                    get_device_id()
+                )  # critic device is cpu when using offload
 
             preds = self._forward_micro_batch(micro_batch)
             loss, micro_batch_metrics = loss_fn(micro_batch, preds)
@@ -607,9 +666,13 @@ class FSDPEngine(BaseEngine):
         if isinstance(self.module, FSDP):
             grad_norm = self.module.clip_grad_norm_(self.config.grad_clip)
         elif isinstance(self.module, FSDPModule):
-            grad_norm = fsdp2_clip_grad_norm_(self.module.parameters(), max_norm=self.config.grad_clip)
+            grad_norm = fsdp2_clip_grad_norm_(
+                self.module.parameters(), max_norm=self.config.grad_clip
+            )
         else:
-            grad_norm = torch.nn.utils.clip_grad_norm_(self.module.parameters(), max_norm=self.config.grad_clip)
+            grad_norm = torch.nn.utils.clip_grad_norm_(
+                self.module.parameters(), max_norm=self.config.grad_clip
+            )
 
         # if grad_norm is not finite, skip the update
         if not torch.isfinite(grad_norm):
@@ -656,7 +719,10 @@ class FSDPEngine(BaseEngine):
             load_fsdp_model_to_gpu(self.module)
 
         self.checkpoint_manager.save_checkpoint(
-            local_path=local_path, hdfs_path=hdfs_path, global_step=global_step, max_ckpt_to_keep=max_ckpt_to_keep
+            local_path=local_path,
+            hdfs_path=hdfs_path,
+            global_step=global_step,
+            max_ckpt_to_keep=max_ckpt_to_keep,
         )
 
         torch.distributed.barrier()
@@ -712,7 +778,9 @@ class EngineTrainModeCtx:
         if self.engine._is_offload_param:
             load_fsdp_model_to_gpu(self.engine.module)
         if self.engine._is_offload_optimizer:
-            load_fsdp_optimizer(optimizer=self.engine.optimizer, device_id=get_torch_device().current_device())
+            load_fsdp_optimizer(
+                optimizer=self.engine.optimizer, device_id=get_torch_device().current_device()
+            )
 
         self.engine.ulysses_sharding_manager.__enter__()
         self.engine.module.train()

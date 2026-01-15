@@ -329,20 +329,28 @@ def _iterate_valid_model_state(model, dsd_fqn_modifiers="_fqn_modifiers"):
                 continue
             # if user have state_dict_hooks in their model, they can add the state_dict key changes
             # at dsd_fqn_modifiers in input to align with the function of state_dict_hook
-            if hasattr(module, dsd_fqn_modifiers) and name in getattr(module, dsd_fqn_modifiers)().values():
+            if (
+                hasattr(module, dsd_fqn_modifiers)
+                and name in getattr(module, dsd_fqn_modifiers)().values()
+            ):
                 # skip _fqn_modifiers here thus remove the last `.` added
                 new_fqn = curr_fqn[:-1]
             else:
                 new_fqn = f"{curr_fqn}{name}"
             yield from recurse(submodule, new_fqn)
 
-        for name, obj in chain(module.named_buffers(recurse=False), module.named_parameters(recurse=False)):
+        for name, obj in chain(
+            module.named_buffers(recurse=False), module.named_parameters(recurse=False)
+        ):
             if name in module._non_persistent_buffers_set:
                 continue
             new_fqn = f"{curr_fqn}{name}"
             yield new_fqn, obj
 
-        if getattr(module.__class__, "get_extra_state", nn.Module.get_extra_state) != nn.Module.get_extra_state:
+        if (
+            getattr(module.__class__, "get_extra_state", nn.Module.get_extra_state)
+            != nn.Module.get_extra_state
+        ):
             new_fqn = f"{curr_fqn}{nn.modules.module._EXTRA_STATE_KEY_SUFFIX}"
             yield new_fqn, _EXTRA_STATE()
 
@@ -413,7 +421,9 @@ def _verify_options(
     if fsdp_modules:
         # FSDP API only work if at least one FSDP instance exists.
         if options.full_state_dict:
-            state_dict_config = FullStateDictConfig(offload_to_cpu=options.cpu_offload, rank0_only=options.cpu_offload)
+            state_dict_config = FullStateDictConfig(
+                offload_to_cpu=options.cpu_offload, rank0_only=options.cpu_offload
+            )
             optim_state_dict_config = FullOptimStateDictConfig(
                 offload_to_cpu=options.cpu_offload,
                 rank0_only=(options.cpu_offload or options.broadcast_from_rank0),
@@ -436,7 +446,9 @@ def _verify_options(
             optim_state_dict_config,
         ):
             with warnings.catch_warnings():
-                warnings.filterwarnings("ignore", message="FSDP.state_dict_type", category=FutureWarning)
+                warnings.filterwarnings(
+                    "ignore", message="FSDP.state_dict_type", category=FutureWarning
+                )
                 with FSDP.state_dict_type(
                     module=module,
                     state_dict_type=state_dict_type,
@@ -494,7 +506,11 @@ def _verify_state_dict(
         )
 
     if info.handle_optim:
-        if not optim_state_dict and not (info.cpu_offload and info.full_state_dict) and (not info.broadcast_from_rank0):
+        if (
+            not optim_state_dict
+            and not (info.cpu_offload and info.full_state_dict)
+            and (not info.broadcast_from_rank0)
+        ):
             raise RuntimeError(
                 "The option indicates that model state_dict is required to save, "
                 f"or load but optim state_dict is empty. {optim_state_dict}"
@@ -502,7 +518,9 @@ def _verify_state_dict(
 
     for key in model_state_dict.keys():
         if _FLAT_PARAM in key:
-            raise RuntimeError(f"{key} contains {_FLAT_PARAM}. This can happen if the model is not the root module.")
+            raise RuntimeError(
+                f"{key} contains {_FLAT_PARAM}. This can happen if the model is not the root module."
+            )
 
 
 def _state_dict_fn(obj: nn.Module | torch.optim.Optimizer, api: str) -> Callable:
@@ -512,9 +530,13 @@ def _state_dict_fn(obj: nn.Module | torch.optim.Optimizer, api: str) -> Callable
     return call
 
 
-def _maybe_full_or_cpu_state_dict(state_dict: dict[str, Any], info: _StateDictInfo) -> dict[str, Any]:
+def _maybe_full_or_cpu_state_dict(
+    state_dict: dict[str, Any], info: _StateDictInfo
+) -> dict[str, Any]:
     if info.full_state_dict:
-        ranks_only = () if (not info.cpu_offload or not torch.distributed.is_initialized()) else (0,)
+        ranks_only = (
+            () if (not info.cpu_offload or not torch.distributed.is_initialized()) else (0,)
+        )
         return _gather_state_dict(state_dict, cpu_offload=info.cpu_offload, ranks_only=ranks_only)
     elif info.cpu_offload:
         return _offload_state_dict_to_cpu(state_dict)
@@ -650,7 +672,9 @@ def _load_model_state_dict(
     with info.fsdp_context():
         return cast(
             _IncompatibleKeys,
-            _state_dict_fn(model, "load_state_dict")(state_dict=state_dict, strict=info.strict, assign=assign),
+            _state_dict_fn(model, "load_state_dict")(
+                state_dict=state_dict, strict=info.strict, assign=assign
+            ),
         )
 
 
@@ -682,7 +706,9 @@ def _init_optim_state(optim: torch.optim.Optimizer) -> None:
     for param_group in optim.param_groups:
         if "lr" in param_group:
             lrs.append(param_group["lr"])
-            param_group["lr"] = torch.tensor(0.0) if isinstance(param_group["lr"], torch.Tensor) else 0.0
+            param_group["lr"] = (
+                torch.tensor(0.0) if isinstance(param_group["lr"], torch.Tensor) else 0.0
+            )
     optim.step(closure=None)
     # Whether to recover the "lr" should not matter too much as we will
     # restore checkpointing later.
@@ -796,7 +822,9 @@ def _unflatten_optim_state_dict(
                     continue
                 state[fqn] = {}
                 for state_name in optim.state[param].keys():
-                    cast(DictValueType, state[fqn])[state_name] = state_dict[f"{_STATE}.{fqn}.{state_name}"]
+                    cast(DictValueType, state[fqn])[state_name] = state_dict[
+                        f"{_STATE}.{fqn}.{state_name}"
+                    ]
 
         first_param_fqn = cast(list[str], pg_state[-1][_PARAMS])[0]
         for k in param_group.keys():
@@ -980,7 +1008,9 @@ def _load_optim_state_dict(
             if _STATE in state_dict:
                 optim_state_dict = _split_optim_state_dict(model, optim, state_dict, info)
             else:
-                optim_state_dict = _unflatten_optim_state_dict(optim, cast(dict[str, ValueType], state_dict), info)
+                optim_state_dict = _unflatten_optim_state_dict(
+                    optim, cast(dict[str, ValueType], state_dict), info
+                )
         else:
             optim_state_dict = {}
         if info.fsdp_modules:
@@ -1114,7 +1144,9 @@ def get_optimizer_state_dict(
     :rtype: OptimizerStateType
     """
     with _gc_context():
-        optimizers = (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+        optimizers = (
+            (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+        )
         info = _verify_options(
             model,
             optimizers,
@@ -1200,7 +1232,9 @@ def get_state_dict(
     """
 
     with _gc_context():
-        optimizers = (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+        optimizers = (
+            (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+        )
         info = _verify_options(
             model,
             optimizers,
@@ -1239,7 +1273,9 @@ def _unflatten_model_state_dict(
                 fqns = _get_fqns(model, name)
                 assert len(fqns) == 1, "FQNs for a submodule should only have 1 element"
                 prefix = f"{next(iter(fqns))}."
-                new_state_dict.update({prefix + subfqn: value for subfqn, value in sub_state_dict.items()})
+                new_state_dict.update(
+                    {prefix + subfqn: value for subfqn, value in sub_state_dict.items()}
+                )
         return new_state_dict
     else:
         return cast(dict[str, ValueType], state_dict)
@@ -1314,7 +1350,9 @@ def set_optimizer_state_dict(
     :type optim_state_dict: typing.OptimizerStateType
     """
     with _gc_context():
-        optimizers = (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+        optimizers = (
+            (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+        )
         info = _verify_options(model, optimizers, optim_only=True, options=options)
 
         _verify_state_dict({}, optim_state_dict, info)
@@ -1369,7 +1407,9 @@ def set_state_dict(
 
     model_state_dict: dict[str, ValueType] = _unflatten_model_state_dict(model, model_state_dict)
     with _gc_context():
-        optimizers = (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+        optimizers = (
+            (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+        )
         info = _verify_options(model, optimizers, optim_only=not model_state_dict, options=options)
 
         _verify_state_dict(model_state_dict, optim_state_dict, info)
@@ -1487,7 +1527,9 @@ def _patch_optimizer_state_dict(
 
     _patched_state_dict.add(state_dict_call)
     _patched_state_dict.add(load_state_dict_call)
-    optimizers = (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+    optimizers = (
+        (optimizers,) if isinstance(optimizers, torch.optim.Optimizer) else tuple(optimizers)
+    )
     for optim in optimizers:
         optim.state_dict = state_dict_call
         optim.load_state_dict = load_state_dict_call

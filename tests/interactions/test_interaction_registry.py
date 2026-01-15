@@ -111,7 +111,9 @@ class TestInteractionRegistry:
     def test_initialize_interaction_without_explicit_name(self):
         """Test that interaction name is derived from class name when not specified."""
         config_content = {
-            "interaction": [{"class_name": "verl.interactions.gsm8k_interaction.Gsm8kInteraction", "config": {}}]
+            "interaction": [
+                {"class_name": "verl.interactions.gsm8k_interaction.Gsm8kInteraction", "config": {}}
+            ]
         }
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
@@ -123,7 +125,9 @@ class TestInteractionRegistry:
 
             # Check that interaction name was derived from class name
             assert len(interaction_map) == 1
-            assert "gsm8k" in interaction_map  # Should be "gsm8k" after removing "interaction" suffix
+            assert (
+                "gsm8k" in interaction_map
+            )  # Should be "gsm8k" after removing "interaction" suffix
             assert isinstance(interaction_map["gsm8k"], Gsm8kInteraction)
             assert interaction_map["gsm8k"].name == "gsm8k"
         finally:
@@ -146,7 +150,9 @@ class TestInteractionRegistry:
     def test_invalid_class_name(self):
         """Test handling of invalid class name."""
         config_content = {
-            "interaction": [{"name": "invalid", "class_name": "invalid.module.InvalidClass", "config": {}}]
+            "interaction": [
+                {"name": "invalid", "class_name": "invalid.module.InvalidClass", "config": {}}
+            ]
         }
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
@@ -163,7 +169,11 @@ class TestInteractionRegistry:
         """Test handling of duplicate interaction names."""
         config_content = {
             "interaction": [
-                {"name": "duplicate", "class_name": "verl.interactions.base.BaseInteraction", "config": {}},
+                {
+                    "name": "duplicate",
+                    "class_name": "verl.interactions.base.BaseInteraction",
+                    "config": {},
+                },
                 {
                     "name": "duplicate",
                     "class_name": "verl.interactions.gsm8k_interaction.Gsm8kInteraction",
@@ -187,7 +197,10 @@ class TestInteractionRegistry:
         config_content = {
             "interaction": [
                 {"class_name": "verl.interactions.base.BaseInteraction", "config": {}},
-                {"class_name": "verl.interactions.gsm8k_interaction.Gsm8kInteraction", "config": {}},
+                {
+                    "class_name": "verl.interactions.gsm8k_interaction.Gsm8kInteraction",
+                    "config": {},
+                },
             ]
         }
 

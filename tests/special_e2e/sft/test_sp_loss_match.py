@@ -73,7 +73,9 @@ def test_trainer_forward_consistency(trainer: FSDPSFTTrainer, total_steps: int =
                     print(f"SP+rmpad Loss: {loss_sp_all.item():.6f}")
                     print(f"Relative Difference: {rel_diff.item():.6f}")
 
-                    assert rel_diff.item() < 1e-2, "Significant difference detected between averaged losses!"
+                    assert (
+                        rel_diff.item() < 1e-2
+                    ), "Significant difference detected between averaged losses!"
                     print("Loss difference is within the acceptable range.")
 
                 steps_remaining -= 1
@@ -98,11 +100,15 @@ def create_trainer(config):
     """
     local_rank, rank, world_size = initialize_global_process_group()
 
-    device_mesh = init_device_mesh(device_type="cuda", mesh_shape=(world_size,), mesh_dim_names=("fsdp",))
+    device_mesh = init_device_mesh(
+        device_type="cuda", mesh_shape=(world_size,), mesh_dim_names=("fsdp",)
+    )
 
     dp_size = world_size // config.ulysses_sequence_parallel_size
     ulysses_device_mesh = init_device_mesh(
-        device_type="cuda", mesh_shape=(dp_size, config.ulysses_sequence_parallel_size), mesh_dim_names=("dp", "sp")
+        device_type="cuda",
+        mesh_shape=(dp_size, config.ulysses_sequence_parallel_size),
+        mesh_dim_names=("dp", "sp"),
     )
 
     # build tokenizer and datasets first

@@ -193,7 +193,12 @@ def _check_directory_structure(folder_path, record_file):
 
 
 def copy_to_local(
-    src: str, cache_dir=None, filelock=".file.lock", verbose=False, always_recopy=False, use_shm: bool = False
+    src: str,
+    cache_dir=None,
+    filelock=".file.lock",
+    verbose=False,
+    always_recopy=False,
+    use_shm: bool = False,
 ) -> str:
     """Copy files/directories from HDFS to local cache with validation.
 
@@ -222,7 +227,9 @@ def copy_local_path_from_hdfs(
     """Deprecated. Please use copy_to_local instead."""
     from filelock import FileLock
 
-    assert src[-1] != "/", f"Make sure the last char in src is not / because it will cause error. Got {src}"
+    assert (
+        src[-1] != "/"
+    ), f"Make sure the last char in src is not / because it will cause error. Got {src}"
 
     if is_non_local(src):
         # download from hdfs to local
@@ -252,7 +259,9 @@ def copy_local_path_from_hdfs(
                 record_file = os.path.join(local_path, ".directory_record.txt")
                 if not _check_directory_structure(local_path, record_file):
                     if verbose:
-                        print(f"Recopy from {src} to {local_path} due to missing files or directories.")
+                        print(
+                            f"Recopy from {src} to {local_path} due to missing files or directories."
+                        )
                     shutil.rmtree(local_path, ignore_errors=True)
                     copy(src, local_path)
                     _record_directory_structure(local_path)

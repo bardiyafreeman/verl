@@ -92,7 +92,9 @@ def fit(self):
                     with marked_timer("gen_max", timing_raw):
                         gen_baseline_batch = deepcopy(gen_batch)
                         gen_baseline_batch.meta_info["do_sample"] = False
-                        gen_baseline_output = self.actor_rollout_wg.generate_sequences(gen_baseline_batch)
+                        gen_baseline_output = self.actor_rollout_wg.generate_sequences(
+                            gen_baseline_batch
+                        )
 
                         batch = batch.union(gen_baseline_output)
                         reward_baseline_tensor = self.reward_fn(batch)
@@ -108,7 +110,9 @@ def fit(self):
                     [str(uuid.uuid4()) for _ in range(len(batch.batch))], dtype=object
                 )
                 # repeat to align with repeated responses in rollout
-                batch = batch.repeat(repeat_times=self.config.actor_rollout_ref.rollout.n, interleave=True)
+                batch = batch.repeat(
+                    repeat_times=self.config.actor_rollout_ref.rollout.n, interleave=True
+                )
                 batch = batch.union(gen_batch_output)
 
                 # Balance the number of valid tokens across DP ranks.
@@ -119,7 +123,9 @@ def fit(self):
                 self._balance_batch(batch, metrics=metrics)
 
                 # compute global_valid tokens
-                batch.meta_info["global_token_num"] = torch.sum(batch.batch["attention_mask"], dim=-1).tolist()
+                batch.meta_info["global_token_num"] = torch.sum(
+                    batch.batch["attention_mask"], dim=-1
+                ).tolist()
 
                 # recompute old_log_probs
                 with marked_timer("old_log_prob", timing_raw):
@@ -154,14 +160,18 @@ def fit(self):
                     # compute rewards. apply_kl_penalty if available
                     if self.config.algorithm.use_kl_in_reward:
                         batch, kl_metrics = apply_kl_penalty(
-                            batch, kl_ctrl=self.kl_ctrl_in_reward, kl_penalty=self.config.algorithm.kl_penalty
+                            batch,
+                            kl_ctrl=self.kl_ctrl_in_reward,
+                            kl_penalty=self.config.algorithm.kl_penalty,
                         )
                         metrics.update(kl_metrics)
                     else:
                         batch.batch["token_level_rewards"] = batch.batch["token_level_scores"]
 
                     # compute advantages, executed on the driver process
-                    norm_adv_by_std_in_grpo = self.config.algorithm.get("norm_adv_by_std_in_grpo", True)
+                    norm_adv_by_std_in_grpo = self.config.algorithm.get(
+                        "norm_adv_by_std_in_grpo", True
+                    )
                     batch = compute_advantage(
                         batch,
                         adv_estimator=self.config.algorithm.adv_estimator,

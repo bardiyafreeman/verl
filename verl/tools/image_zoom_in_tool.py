@@ -73,7 +73,9 @@ class VisualExecutionWorker:
     """Worker for executing visual processing operations with optional rate limiting."""
 
     def __init__(self, enable_global_rate_limit=True, rate_limit=10):
-        self.rate_limit_worker = self._init_rate_limit(rate_limit) if enable_global_rate_limit else None
+        self.rate_limit_worker = (
+            self._init_rate_limit(rate_limit) if enable_global_rate_limit else None
+        )
 
     def _init_rate_limit(self, rate_limit):
         """Initialize singleton rate limiter."""
@@ -99,7 +101,10 @@ class VisualExecutionWorker:
 
 
 def init_visual_execution_pool(
-    num_workers: int, enable_global_rate_limit=True, rate_limit=10, mode: PoolMode = PoolMode.ThreadMode
+    num_workers: int,
+    enable_global_rate_limit=True,
+    rate_limit=10,
+    mode: PoolMode = PoolMode.ThreadMode,
 ):
     """Initialize visual execution pool."""
     if mode == PoolMode.ThreadMode:
@@ -182,7 +187,9 @@ class ImageZoomInTool(BaseTool):
         """Validate the bounding box dimensions and aspect ratio."""
         try:
             if not (left < right and top < bottom):
-                logger.warning(f"Invalid bbox shape: left={left}, top={top}, right={right}, bottom={bottom}")
+                logger.warning(
+                    f"Invalid bbox shape: left={left}, top={top}, right={right}, bottom={bottom}"
+                )
                 return False
 
             height = bottom - top
@@ -190,11 +197,15 @@ class ImageZoomInTool(BaseTool):
 
             # Prevent division by zero for zero-sized boxes
             if min(height, width) == 0:
-                logger.warning(f"Bbox has zero width or height: left={left}, top={top}, right={right}, bottom={bottom}")
+                logger.warning(
+                    f"Bbox has zero width or height: left={left}, top={top}, right={right}, bottom={bottom}"
+                )
                 return False
 
             if max(height, width) / min(height, width) > 100:
-                logger.warning(f"Bbox aspect ratio > 100: left={left}, top={top}, right={right}, bottom={bottom}")
+                logger.warning(
+                    f"Bbox aspect ratio > 100: left={left}, top={top}, right={right}, bottom={bottom}"
+                )
                 return False
 
             return True
@@ -202,7 +213,9 @@ class ImageZoomInTool(BaseTool):
             logger.warning(f"Bbox validation error: {e}")
             return False
 
-    def _maybe_resize_bbox(self, bbox_2d: list[float], image_width: int, image_height: int) -> Optional[list[float]]:
+    def _maybe_resize_bbox(
+        self, bbox_2d: list[float], image_width: int, image_height: int
+    ) -> Optional[list[float]]:
         """
         Clamp, validate, and potentially resize a bounding box.
 
@@ -231,7 +244,9 @@ class ImageZoomInTool(BaseTool):
 
         # 3. If the box is too small, attempt to resize it.
         if height < self.MIN_DIMENSION or width < self.MIN_DIMENSION:
-            logger.info(f"Bbox {width}x{height} is smaller than {self.MIN_DIMENSION}, attempting resize.")
+            logger.info(
+                f"Bbox {width}x{height} is smaller than {self.MIN_DIMENSION}, attempting resize."
+            )
             center_x = (left + right) / 2.0
             center_y = (top + bottom) / 2.0
 
@@ -342,13 +357,17 @@ class ImageZoomInTool(BaseTool):
         }
         return instance_id, ToolResponse()
 
-    async def execute(self, instance_id: str, parameters: dict[str, Any], **kwargs) -> tuple[ToolResponse, float, dict]:
+    async def execute(
+        self, instance_id: str, parameters: dict[str, Any], **kwargs
+    ) -> tuple[ToolResponse, float, dict]:
         bbox_2d = parameters.get("bbox_2d")
         label = parameters.get("label", "")
 
         if not bbox_2d or len(bbox_2d) != 4:
             return (
-                ToolResponse(text="Error: bbox_2d parameter is missing or not a list of 4 numbers."),
+                ToolResponse(
+                    text="Error: bbox_2d parameter is missing or not a list of 4 numbers."
+                ),
                 -0.05,
                 {"success": False},
             )
@@ -358,7 +377,9 @@ class ImageZoomInTool(BaseTool):
         image_width, image_height = image.size
 
         try:
-            resized_bbox = self._maybe_resize_bbox(bbox_2d, image_width=image_width, image_height=image_height)
+            resized_bbox = self._maybe_resize_bbox(
+                bbox_2d, image_width=image_width, image_height=image_height
+            )
 
             if resized_bbox is None:
                 error_msg = (
@@ -372,7 +393,11 @@ class ImageZoomInTool(BaseTool):
             logger.info(f"Cropped image size: {cropped_image.size}")
         except Exception as e:
             logger.error(f"Error processing image zoom-in: {e}")
-            return ToolResponse(text=f"Error processing image zoom-in: {e}"), -0.05, {"success": False}
+            return (
+                ToolResponse(text=f"Error processing image zoom-in: {e}"),
+                -0.05,
+                {"success": False},
+            )
 
         response_text = f"Zoomed in on the image to the region {bbox_2d}."
         if label:

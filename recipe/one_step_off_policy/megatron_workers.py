@@ -32,7 +32,13 @@ from verl.workers.megatron_workers import CriticWorker, RewardModelWorker
 logger = logging.getLogger(__file__)
 logger.setLevel(os.getenv("VERL_LOGGING_LEVEL", "WARN"))
 
-__all__ = ["ActorRolloutRefWorker", "AsyncActorRolloutRefWorker", "CriticWorker", "RewardModelWorker", "RolloutWorker"]
+__all__ = [
+    "ActorRolloutRefWorker",
+    "AsyncActorRolloutRefWorker",
+    "CriticWorker",
+    "RewardModelWorker",
+    "RolloutWorker",
+]
 
 
 class ActorRolloutRefWorker(ARRWorker):
@@ -122,7 +128,9 @@ class RolloutWorker(ActorRolloutRefWorker):
 
         from verl.utils.torch_dtypes import PrecisionType
 
-        override_model_config = OmegaConf.to_container(OmegaConf.create(self.config.model.get("override_config", {})))
+        override_model_config = OmegaConf.to_container(
+            OmegaConf.create(self.config.model.get("override_config", {}))
+        )
         override_transformer_config = {}
         self.param_dtype = torch.bfloat16
         self.dtype = PrecisionType.to_dtype(self.param_dtype)
@@ -154,15 +162,17 @@ class RolloutWorker(ActorRolloutRefWorker):
 
         infer_tp = self.config.rollout.tensor_model_parallel_size
         dp = self.world_size // infer_tp
-        assert self.world_size % infer_tp == 0, (
-            f"rollout world_size: {self.world_size} is not divisible by infer_tp: {infer_tp}"
-        )
+        assert (
+            self.world_size % infer_tp == 0
+        ), f"rollout world_size: {self.world_size} is not divisible by infer_tp: {infer_tp}"
         rollout_device_mesh = init_device_mesh(
             get_device_name(), mesh_shape=(dp, infer_tp), mesh_dim_names=["dp", "infer_tp"]
         )
         log_gpu_memory_usage("Before building vllm rollout", logger=None)
 
-        local_path = copy_to_local(self.config.model.path, use_shm=self.config.model.get("use_shm", False))
+        local_path = copy_to_local(
+            self.config.model.path, use_shm=self.config.model.get("use_shm", False)
+        )
         from verl.workers.rollout.vllm_rollout import vLLMAsyncRollout
 
         vllm_rollout_cls = vLLMRollout if self.config.rollout.mode == "sync" else vLLMAsyncRollout

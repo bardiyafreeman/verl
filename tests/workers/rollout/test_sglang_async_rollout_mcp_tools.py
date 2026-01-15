@@ -101,7 +101,10 @@ def get_search_messages():
     }
 
     # Mock search tool responses
-    tool_return_0_msg = {"role": "tool", "content": [{"type": "text", "text": "Today's weather in Beijing is sunny."}]}
+    tool_return_0_msg = {
+        "role": "tool",
+        "content": [{"type": "text", "text": "Today's weather in Beijing is sunny."}],
+    }
     tool_return_1_msg = {
         "role": "tool",
         "content": [{"type": "text", "text": "Tomorrow's weather in Beijing is cloudy."}],
@@ -138,7 +141,11 @@ class TestRolloutWithMCPSearchTools:
             for turn in expect_turn_array
         ]
         preencode_tool_return_array = [
-            ToolResponse(text=qwen_tokenizer.apply_chat_template([turn], tokenize=False, add_generation_prompt=True))
+            ToolResponse(
+                text=qwen_tokenizer.apply_chat_template(
+                    [turn], tokenize=False, add_generation_prompt=True
+                )
+            )
             for turn in tool_return_array
         ]
         return prompts, preencode_turn_array, preencode_tool_return_array
@@ -177,7 +184,9 @@ class TestRolloutWithMCPSearchTools:
             [
                 {
                     "tavily_search_tool": {
-                        "create_kwargs": {"ground_truth": "Today is sunny and tomorrow will be cloudy in Beijing."},
+                        "create_kwargs": {
+                            "ground_truth": "Today is sunny and tomorrow will be cloudy in Beijing."
+                        },
                     },
                 }
             ],
@@ -185,7 +194,8 @@ class TestRolloutWithMCPSearchTools:
         )
         index = np.array([0], dtype=object)
         prompts = DataProto(
-            batch=prompt_dict, non_tensor_batch={"raw_prompt": messages, "tools_kwargs": tools_kwargs, "index": index}
+            batch=prompt_dict,
+            non_tensor_batch={"raw_prompt": messages, "tools_kwargs": tools_kwargs, "index": index},
         )
         return prompts
 
@@ -363,7 +373,9 @@ class TestRolloutWithMCPSearchTools:
                     "text": turn,
                     "meta_info": {
                         "id": "d1188d81cba840359df5b352b344bc8e",
-                        "finish_reason": {"type": "tool_calls" if idx < len(expect_turn_array) - 1 else "stop"},
+                        "finish_reason": {
+                            "type": "tool_calls" if idx < len(expect_turn_array) - 1 else "stop"
+                        },
                         "prompt_tokens": len(turn),
                         "completion_tokens": 100,
                         "cached_tokens": 0,
@@ -380,7 +392,9 @@ class TestRolloutWithMCPSearchTools:
 
         loop = asyncio.get_event_loop()
         output_req_list = loop.run_until_complete(
-            asyncio.gather(*[mock_rollout._async_rollout_a_request(req, True, False) for req in req_list])
+            asyncio.gather(
+                *[mock_rollout._async_rollout_a_request(req, True, False) for req in req_list]
+            )
         )
 
         # Verify conversation completed successfully with proper tool usage
@@ -408,7 +422,9 @@ class TestRolloutWithMCPSearchTools:
         ] * 100
 
         mock_rollout.config.multi_turn.max_assistant_turns = 10
-        base_req = mock_rollout._preprocess_prompt_to_async_rollout_requests(search_data_proto, n=1)[0]
+        base_req = mock_rollout._preprocess_prompt_to_async_rollout_requests(
+            search_data_proto, n=1
+        )[0]
 
         req_nums = 100
         req_list = []
@@ -428,7 +444,9 @@ class TestRolloutWithMCPSearchTools:
                         "text": turn,
                         "meta_info": {
                             "id": "dummy",
-                            "finish_reason": {"type": "tool_calls" if idx < len(expect_turn_array) - 1 else "stop"},
+                            "finish_reason": {
+                                "type": "tool_calls" if idx < len(expect_turn_array) - 1 else "stop"
+                            },
                             "prompt_tokens": len(turn),
                             "completion_tokens": 100,
                         },
@@ -446,7 +464,9 @@ class TestRolloutWithMCPSearchTools:
             mock_rollout._tp_rank = 0
             loop = asyncio.get_event_loop()
             output_req_list = loop.run_until_complete(
-                asyncio.gather(*[mock_rollout._async_rollout_a_request(r, True, False) for r in req_list])
+                asyncio.gather(
+                    *[mock_rollout._async_rollout_a_request(r, True, False) for r in req_list]
+                )
             )
 
         # Verify all requests completed successfully

@@ -60,7 +60,9 @@ class SFTDataset(Dataset):
         self.tokenizer: PreTrainedTokenizer = tokenizer
 
         self.prompt_key = prompt_key if isinstance(prompt_key, tuple | list) else [prompt_key]
-        self.response_key = response_key if isinstance(response_key, tuple | list) else [response_key]
+        self.response_key = (
+            response_key if isinstance(response_key, tuple | list) else [response_key]
+        )
         self.prompt_dict_keys = prompt_dict_keys if prompt_dict_keys else []
         self.response_dict_keys = response_dict_keys if response_dict_keys else []
 
@@ -94,7 +96,9 @@ class SFTDataset(Dataset):
             # type(x[0]): numpy.ndarray
             # type(x[0][0]): dict
             try:
-                self.prompts = self.prompts.apply(lambda x: series_to_item(x)[key], axis=1)  # noqa: B023
+                self.prompts = self.prompts.apply(
+                    lambda x: series_to_item(x)[key], axis=1
+                )  # noqa: B023
             except Exception:
                 print(f"self.prompts={self.prompts}")
                 raise
@@ -104,7 +108,9 @@ class SFTDataset(Dataset):
         self.responses = self.dataframe[self.response_key]
         for key in self.response_dict_keys:
             try:
-                self.responses = self.responses.apply(lambda x: series_to_item(x)[key], axis=1)  # noqa: B023
+                self.responses = self.responses.apply(
+                    lambda x: series_to_item(x)[key], axis=1
+                )  # noqa: B023
             except Exception:
                 print(f"self.responses={self.responses}")
                 raise
@@ -126,16 +132,23 @@ class SFTDataset(Dataset):
 
         # string
         prompt_chat_str = tokenizer.apply_chat_template(
-            prompt_chat, add_generation_prompt=True, tokenize=False, **self.apply_chat_template_kwargs
+            prompt_chat,
+            add_generation_prompt=True,
+            tokenize=False,
+            **self.apply_chat_template_kwargs,
         )
         response_chat_str = response + tokenizer.eos_token
 
         # tokenize
-        prompt_ids_output = tokenizer(prompt_chat_str, return_tensors="pt", add_special_tokens=False)
+        prompt_ids_output = tokenizer(
+            prompt_chat_str, return_tensors="pt", add_special_tokens=False
+        )
         prompt_ids = prompt_ids_output["input_ids"][0]
         prompt_attention_mask = prompt_ids_output["attention_mask"][0]
 
-        response_ids_output = tokenizer(response_chat_str, return_tensors="pt", add_special_tokens=False)
+        response_ids_output = tokenizer(
+            response_chat_str, return_tensors="pt", add_special_tokens=False
+        )
         response_ids = response_ids_output["input_ids"][0]
         response_attention_mask = response_ids_output["attention_mask"][0]
 
@@ -152,7 +165,9 @@ class SFTDataset(Dataset):
                 torch.ones(size=(self.max_length - sequence_length,), dtype=input_ids.dtype)
                 * self.tokenizer.pad_token_id
             )
-            padded_attention_mask = torch.zeros(size=(self.max_length - sequence_length,), dtype=attention_mask.dtype)
+            padded_attention_mask = torch.zeros(
+                size=(self.max_length - sequence_length,), dtype=attention_mask.dtype
+            )
 
             input_ids = torch.cat((input_ids, padded_input_ids))
             attention_mask = torch.cat((attention_mask, padded_attention_mask))

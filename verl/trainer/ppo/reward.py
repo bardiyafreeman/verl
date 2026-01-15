@@ -128,7 +128,9 @@ def load_reward_manager(
         if sandbox_url:
             sandbox_manager = multiprocessing.Manager()
             # Create a semaphore to control concurrent access to the sandbox
-            _concurrent_semaphore = sandbox_manager.Semaphore(sandbox_config.get("max_concurrent", 64))
+            _concurrent_semaphore = sandbox_manager.Semaphore(
+                sandbox_config.get("max_concurrent", 64)
+            )
             final_compute_score = partial(
                 default_compute_score,
                 sandbox_fusion_url=sandbox_url,
@@ -148,7 +150,9 @@ def load_reward_manager(
     )
 
 
-def compute_reward(data: DataProto, reward_fn: AbstractRewardManager) -> tuple[torch.Tensor, dict[str, Any]]:
+def compute_reward(
+    data: DataProto, reward_fn: AbstractRewardManager
+) -> tuple[torch.Tensor, dict[str, Any]]:
     """
     Compute reward for a batch of data.
     Args:
@@ -176,11 +180,13 @@ def compute_reward_async(data: DataProto, config=None, tokenizer=None, reward_fn
     This is meant to be run in a separate Ray worker.
     """
     if reward_fn is None:
-        assert config is not None and tokenizer is not None, (
-            "config and tokenizer must not be None when reward_fn is None"
-        )
+        assert (
+            config is not None and tokenizer is not None
+        ), "config and tokenizer must not be None when reward_fn is None"
 
-        warnings.warn("using config and tokenizer with compute_reward_async is deprecated", stacklevel=2)
+        warnings.warn(
+            "using config and tokenizer with compute_reward_async is deprecated", stacklevel=2
+        )
         reward_fn = load_reward_manager(
             config, tokenizer, num_examine=0, **config.reward_model.get("reward_kwargs", {})
         )

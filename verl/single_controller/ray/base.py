@@ -20,7 +20,10 @@ from typing import Any, Optional
 import ray
 from ray.experimental.state.api import get_actor
 from ray.util.placement_group import PlacementGroup, placement_group
-from ray.util.scheduling_strategies import NodeAffinitySchedulingStrategy, PlacementGroupSchedulingStrategy
+from ray.util.scheduling_strategies import (
+    NodeAffinitySchedulingStrategy,
+    PlacementGroupSchedulingStrategy,
+)
 
 from verl.protocol import DataProto, _padding_size_key
 from verl.single_controller.base import ClassWithInitArgs, ResourcePool, Worker, WorkerGroup
@@ -111,7 +114,9 @@ class RayResourcePool(ResourcePool):
             return self.pgs
 
         pg_name_prefix = (
-            name if name else f"{self.name_prefix}verl_group_{'_'.join([str(count) for count in self._store])}:"
+            name
+            if name
+            else f"{self.name_prefix}verl_group_{'_'.join([str(count) for count in self._store])}:"
         )
         # print(f"pg_name_prefix = {pg_name_prefix}")
         if device_name == "npu":
@@ -129,7 +134,12 @@ class RayResourcePool(ResourcePool):
         lifetime = "detached" if self.detached else None
 
         pgs = [
-            placement_group(bundles=bundles, strategy=strategy, name=pg_name_prefix + str(idx), lifetime=lifetime)
+            placement_group(
+                bundles=bundles,
+                strategy=strategy,
+                name=pg_name_prefix + str(idx),
+                lifetime=lifetime,
+            )
             for idx, bundles in enumerate(pg_scheme)
         ]
 
@@ -140,7 +150,9 @@ class RayResourcePool(ResourcePool):
 
 
 def extract_pg_from_exist(
-    resource_pools: dict[str, RayResourcePool], src_role_names: list[str], resource_pool: RayResourcePool
+    resource_pools: dict[str, RayResourcePool],
+    src_role_names: list[str],
+    resource_pool: RayResourcePool,
 ) -> list:
     src_pgs = [
         pg
@@ -150,15 +162,19 @@ def extract_pg_from_exist(
     ]
 
     sorted_src_pgs = sorted(src_pgs, key=lambda pg: pg.bundle_count, reverse=True)
-    sorted_process_on_nodes = sorted([(val, idx) for idx, val in enumerate(resource_pool.store)], reverse=True)
+    sorted_process_on_nodes = sorted(
+        [(val, idx) for idx, val in enumerate(resource_pool.store)], reverse=True
+    )
 
     unsorted_pgs: list[tuple[int, PlacementGroup]] = []
     searching_idx = 0
     for request_process, original_idx in sorted_process_on_nodes:
-        assert searching_idx < len(sorted_src_pgs), f"no enough nodes for request: searching {searching_idx} th node"
-        assert request_process <= sorted_src_pgs[searching_idx].bundle_count, (
-            f"requesting {request_process} processes, bundle count cannot satisfy"
-        )
+        assert searching_idx < len(
+            sorted_src_pgs
+        ), f"no enough nodes for request: searching {searching_idx} th node"
+        assert (
+            request_process <= sorted_src_pgs[searching_idx].bundle_count
+        ), f"requesting {request_process} processes, bundle count cannot satisfy"
         unsorted_pgs.append((original_idx, sorted_src_pgs[searching_idx]))
         searching_idx += 1
 
@@ -167,9 +183,15 @@ def extract_pg_from_exist(
 
 def merge_resource_pool(rp1: RayResourcePool, rp2: RayResourcePool) -> RayResourcePool:
     assert rp1.use_gpu == rp2.use_gpu, "Both RayResourcePool must either use_gpu or not"
-    assert rp1.max_colocate_count == rp2.max_colocate_count, "Both RayResourcePool must has the same max_colocate_count"
-    assert rp1.n_gpus_per_node == rp2.n_gpus_per_node, "Both RayResourcePool must has the same n_gpus_per_node"
-    assert rp1.detached == rp2.detached, "Detached ResourcePool cannot be merged with non-detached ResourcePool"
+    assert (
+        rp1.max_colocate_count == rp2.max_colocate_count
+    ), "Both RayResourcePool must has the same max_colocate_count"
+    assert (
+        rp1.n_gpus_per_node == rp2.n_gpus_per_node
+    ), "Both RayResourcePool must has the same n_gpus_per_node"
+    assert (
+        rp1.detached == rp2.detached
+    ), "Detached ResourcePool cannot be merged with non-detached ResourcePool"
 
     new_store = rp1.store + rp2.store
 
@@ -234,12 +256,19 @@ class RayClassWithInitArgs(ClassWithInitArgs):
         if sharing_with is not None:
             target_node_id = ray.get(sharing_with.get_node_id.remote())
             visible_devices = ray.get(sharing_with.get_cuda_visible_devices.remote())
-            options = {"scheduling_strategy": NodeAffinitySchedulingStrategy(node_id=target_node_id, soft=False)}
-            return self.cls.options(**options).remote(*self.args, cuda_visible_devices=visible_devices, **self.kwargs)
+            options = {
+                "scheduling_strategy": NodeAffinitySchedulingStrategy(
+                    node_id=target_node_id, soft=False
+                )
+            }
+            return self.cls.options(**options).remote(
+                *self.args, cuda_visible_devices=visible_devices, **self.kwargs
+            )
 
         options = {
             "scheduling_strategy": PlacementGroupSchedulingStrategy(
-                placement_group=placement_group, placement_group_bundle_index=placement_group_bundle_idx
+                placement_group=placement_group,
+                placement_group_bundle_index=placement_group_bundle_idx,
             )
         }
         options.update(self._options)
@@ -304,15 +333,22 @@ class RayWorkerGroup(WorkerGroup):
         self.profile_steps = kwargs.get("profile_steps", None)
         self.worker_nsight_options = kwargs.get("worker_nsight_options", None)
         self.customized_worker_env = kwargs.get("worker_env", {})
-        if self.worker_nsight_options is not None and self.worker_nsight_options["capture-range-end"] is None:
-            self.worker_nsight_options["capture-range-end"] = f"repeat-shutdown:{6 * len(self.profile_steps)}"
+        if (
+            self.worker_nsight_options is not None
+            and self.worker_nsight_options["capture-range-end"] is None
+        ):
+            self.worker_nsight_options["capture-range-end"] = (
+                f"repeat-shutdown:{6 * len(self.profile_steps)}"
+            )
 
         if worker_names is not None and (not self.fused_worker_used):
             assert self._is_init_with_detached_workers
             self._worker_names = worker_names
 
         if self._is_init_with_detached_workers:
-            self._init_with_detached_workers(worker_names=worker_names, worker_handles=worker_handles)
+            self._init_with_detached_workers(
+                worker_names=worker_names, worker_handles=worker_handles
+            )
         else:
             self._init_with_resource_pool(
                 resource_pool=resource_pool,
@@ -338,14 +374,22 @@ class RayWorkerGroup(WorkerGroup):
             bool: True if the worker is alive, False otherwise
         """
         worker_state_dict = get_actor(worker._actor_id.hex())
-        return worker_state_dict.get("state", "undefined") == "ALIVE" if worker_state_dict is not None else False
+        return (
+            worker_state_dict.get("state", "undefined") == "ALIVE"
+            if worker_state_dict is not None
+            else False
+        )
 
     def _init_with_detached_workers(self, worker_names, worker_handles):
         # ray.get_actor holds a weak reference to the actor, which causes actors garbage collected unexpectedly
         # if we only hold spawn RayWorkerGroup. By passing actor handle explicitly, spawn RayWorkerGroup have
         # strong reference to these actors.
         # https://github.com/ray-project/ray/pull/45699
-        workers = worker_handles if worker_handles else [ray.get_actor(name=name) for name in worker_names]
+        workers = (
+            worker_handles
+            if worker_handles
+            else [ray.get_actor(name=name) for name in worker_names]
+        )
         self._workers = workers
         self._world_size = len(worker_names)
 
@@ -359,7 +403,9 @@ class RayWorkerGroup(WorkerGroup):
             ).remote()
         )
 
-    def _init_with_resource_pool(self, resource_pool, ray_cls_with_init, bin_pack, detached, worker_env=None):
+    def _init_with_resource_pool(
+        self, resource_pool, ray_cls_with_init, bin_pack, detached, worker_env=None
+    ):
         """Initialize the worker group by creating new workers from a resource pool.
 
         Args:
@@ -382,7 +428,9 @@ class RayWorkerGroup(WorkerGroup):
         rank = -1
         local_world_size = resource_pool.store[0]
         for pg_idx, pg in enumerate(sort_placement_group_by_node_ip(pgs)):
-            assert local_world_size <= pg.bundle_count, f"when generating for {self.name_prefix}, for the "
+            assert (
+                local_world_size <= pg.bundle_count
+            ), f"when generating for {self.name_prefix}, for the "
             if pg_idx == 0:
                 self._get_master_addr_port(pg)
 
@@ -401,19 +449,25 @@ class RayWorkerGroup(WorkerGroup):
                     "MASTER_PORT": self._master_port,
                 }
                 if worker_env is not None:
-                    logging.debug(f"Appending ray class env, origin: {env_vars}, customized env: {worker_env}")
+                    logging.debug(
+                        f"Appending ray class env, origin: {env_vars}, customized env: {worker_env}"
+                    )
                     conflict_env_vars = set(env_vars.keys()) & set(worker_env.keys())
                     if len(conflict_env_vars) > 0:
                         logging.error(
                             f"User customized env vars conflict with system env: {conflict_env_vars} "
                             f"Overriding may cause unexpected behavior."
                         )
-                        raise ValueError(f"Cannot override protected system env: {conflict_env_vars}")
+                        raise ValueError(
+                            f"Cannot override protected system env: {conflict_env_vars}"
+                        )
                     env_vars.update(worker_env)
                 import re
 
                 cia_name = type(ray_cls_with_init.cls).__name__
-                match = re.search(r"ActorClass\(([^)]+)\)", cia_name)  # ray.remote(Obj) -> "ActorClass(Obj)"
+                match = re.search(
+                    r"ActorClass\(([^)]+)\)", cia_name
+                )  # ray.remote(Obj) -> "ActorClass(Obj)"
                 cia_name = match.group(1) if match else cia_name  # "ActorClass(Obj)" -> "Obj"
                 name = f"{self.name_prefix}{cia_name}_{pg_idx}:{local_rank}"  # e.g. Worker_2:5
 
@@ -428,7 +482,9 @@ class RayWorkerGroup(WorkerGroup):
                         }
                     )
                 else:
-                    ray_cls_with_init.update_options({"runtime_env": {"env_vars": env_vars}, "name": name})
+                    ray_cls_with_init.update_options(
+                        {"runtime_env": {"env_vars": env_vars}, "name": name}
+                    )
 
                 if detached:
                     ray_cls_with_init.update_options({"lifetime": "detached"})
@@ -641,19 +697,28 @@ class RayWorkerGroup(WorkerGroup):
         # element in these lists to the corresponding worker
         # print(f"execute_all_async: method {method_name}({args}, {kwargs})")
         length = len(self._workers)
-        if all(isinstance(arg, list) for arg in args) and all(isinstance(kwarg, list) for kwarg in kwargs.values()):
-            if all(len(arg) == length for arg in args) and all(len(kwarg) == length for kwarg in kwargs.values()):
+        if all(isinstance(arg, list) for arg in args) and all(
+            isinstance(kwarg, list) for kwarg in kwargs.values()
+        ):
+            if all(len(arg) == length for arg in args) and all(
+                len(kwarg) == length for kwarg in kwargs.values()
+            ):
                 # print(f"splitting args and kwargs into {length} shards")
                 result = []
                 for i in range(length):
                     sliced_args = tuple(arg[i] for arg in args)
                     sliced_kwargs = {k: v[i] for k, v in kwargs.items()}
                     result.append(
-                        self._execute_remote_single_worker(self._workers[i], method_name, *sliced_args, **sliced_kwargs)
+                        self._execute_remote_single_worker(
+                            self._workers[i], method_name, *sliced_args, **sliced_kwargs
+                        )
                     )
                 return result
 
-        return [self._execute_remote_single_worker(worker, method_name, *args, **kwargs) for worker in self._workers]
+        return [
+            self._execute_remote_single_worker(worker, method_name, *args, **kwargs)
+            for worker in self._workers
+        ]
 
     @property
     def master_address(self):
@@ -715,9 +780,9 @@ def _bind_workers_method_to_parent(cls, key, user_defined_cls):
             try:
                 # bind direct rollout method to class without prefix
                 if attrs["dispatch_mode"] == Dispatch.DIRECT_ROLLOUT_METHOD and "rollout" in key:
-                    assert not hasattr(cls, method_name), (
-                        f"conflict direct rollout method {method_name} with role {key}"
-                    )
+                    assert not hasattr(
+                        cls, method_name
+                    ), f"conflict direct rollout method {method_name} with role {key}"
                     setattr(cls, method_name, func)
                     print(f"bind role {key} method {method_name} to class {cls}")
                 else:
@@ -778,7 +843,8 @@ def create_colocated_worker_cls(class_dict: dict[str, RayClassWithInitArgs]):
                 # when DISABLE_WORKER_INIT == 1 it will return immediately
                 with temp_env_var("DISABLE_WORKER_INIT", "1"):
                     self.worker_dict[key] = user_defined_cls(
-                        *init_args_dict[key].get("args", ()), **init_args_dict[key].get("kwargs", {})
+                        *init_args_dict[key].get("args", ()),
+                        **init_args_dict[key].get("kwargs", {}),
                     )
 
     # now monkey-patch the methods from inner class to WorkerDict
@@ -836,8 +902,12 @@ def create_colocated_worker_raw_cls(class_dict: dict[str, RayClassWithInitArgs])
                 strict=True,
             ):
                 with temp_env_var("DISABLE_WORKER_INIT", "1"):
-                    udc._get_ray_actor_cls_name = lambda x, name_renamed=class_name_renamed: name_renamed
-                    udc._get_ray_method_prefix = lambda x, name_prefixed=cls_name: f"{name_prefixed}_"
+                    udc._get_ray_actor_cls_name = (
+                        lambda x, name_renamed=class_name_renamed: name_renamed
+                    )
+                    udc._get_ray_method_prefix = (
+                        lambda x, name_prefixed=cls_name: f"{name_prefixed}_"
+                    )
                     # cls_name = "actor", "critic", udc = ActorWorker, CriticWorker
                     self.fused_worker_dict[cls_name] = udc(*ud_args, **ud_kwargs)
                     setattr(self, cls_name, self.fused_worker_dict[cls_name])
@@ -853,9 +923,9 @@ def create_colocated_worker_raw_cls(class_dict: dict[str, RayClassWithInitArgs])
             cls_name = names[0]
             method_name = names[1]
 
-            assert cls_name in self.fused_worker_dict, (
-                f"calling {cls_name}'s {method_name}, but {cls_name} not in fused_worker_dict"
-            )
+            assert (
+                cls_name in self.fused_worker_dict
+            ), f"calling {cls_name}'s {method_name}, but {cls_name} not in fused_worker_dict"
             udc_method = getattr(self.fused_worker_dict[cls_name], method_name)
             return udc_method(*args, **kwargs)
 

@@ -36,9 +36,15 @@ from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, Pretra
 
 def _init_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--hf_model_path", type=str, required=True, help="The path for the huggingface model")
-    parser.add_argument("--new_config_path", type=str, required=True, help="The path for the new config file")
-    parser.add_argument("--output_path", type=str, required=True, help="The path for the output random model")
+    parser.add_argument(
+        "--hf_model_path", type=str, required=True, help="The path for the huggingface model"
+    )
+    parser.add_argument(
+        "--new_config_path", type=str, required=True, help="The path for the new config file"
+    )
+    parser.add_argument(
+        "--output_path", type=str, required=True, help="The path for the output random model"
+    )
     args = parser.parse_args()
     return args
 
@@ -58,14 +64,15 @@ def check_configs(original_config: dict[str, Any], new_config: dict[str, Any]) -
     This is a placeholder function; actual implementation may vary based on requirements.
     """
     # Example check: ensure 'model_type' is the same
-    if new_config.get("model_type", None) is not None and original_config.get("model_type") != new_config.get(
+    if new_config.get("model_type", None) is not None and original_config.get(
         "model_type"
-    ):
+    ) != new_config.get("model_type"):
         raise RuntimeError("Model types do not match.")
     for key in new_config:
         if key not in original_config:
             warnings.warn(
-                f"Key '{key}' in new config does not exist in original config, may not take effect.", stacklevel=2
+                f"Key '{key}' in new config does not exist in original config, may not take effect.",
+                stacklevel=2,
             )
 
 
@@ -91,5 +98,7 @@ if __name__ == "__main__":
     args = _init_args()
     check_output_path(args.output_path)
     init_random_model(
-        hf_model_path=args.hf_model_path, new_config_path=args.new_config_path, output_path=args.output_path
+        hf_model_path=args.hf_model_path,
+        new_config_path=args.new_config_path,
+        output_path=args.output_path,
     )

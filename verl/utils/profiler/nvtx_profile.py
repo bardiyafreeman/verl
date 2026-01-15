@@ -114,7 +114,13 @@ def marked_timer(
 class NsightSystemsProfiler(DistProfiler):
     """Nsight system profiler. Installed in a worker to control the Nsight system profiler."""
 
-    def __init__(self, rank: int, config: Optional[ProfilerConfig], tool_config: Optional[NsightToolConfig], **kwargs):
+    def __init__(
+        self,
+        rank: int,
+        config: Optional[ProfilerConfig],
+        tool_config: Optional[NsightToolConfig],
+        **kwargs,
+    ):
         """Initialize the NsightSystemsProfiler.
 
         Args:
@@ -184,7 +190,9 @@ class NsightSystemsProfiler(DistProfiler):
                 if self.profiler.this_step:
                     if self.profiler.discrete:
                         torch.cuda.profiler.start()
-                    mark_range = mark_start_range(message=profile_name, color=color, domain=domain, category=category)
+                    mark_range = mark_start_range(
+                        message=profile_name, color=color, domain=domain, category=category
+                    )
 
                 result = func(self, *args, **kwargs)
 

@@ -46,7 +46,9 @@ def check_correctness(in_outs: Optional[dict], generation, timeout=10, debug=Tru
     manager = multiprocessing.Manager()
     result = manager.list()
     metadata_list = manager.list()
-    p = multiprocessing.Process(target=_temp_run, args=(in_outs, generation, debug, result, metadata_list, timeout))
+    p = multiprocessing.Process(
+        target=_temp_run, args=(in_outs, generation, debug, result, metadata_list, timeout)
+    )
     p.start()
     p.join(timeout=timeout + 1)
     if p.is_alive():

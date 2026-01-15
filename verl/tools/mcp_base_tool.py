@@ -72,16 +72,22 @@ class MCPBaseTool(BaseTool):
         except Exception as e:
             err_msg = f"\n An unexpected error occurred: {e}"
 
-        logger.debug(f"Tool result for instance {instance_id} with tool {self.name}: {call_tool_result.content}")
+        logger.debug(
+            f"Tool result for instance {instance_id} with tool {self.name}: {call_tool_result.content}"
+        )
         result, metadata = self._parse_tool_result(call_tool_result.content)
         metadata["api_request_error"] = None if not err_msg else err_msg
         return result, metadata
 
     @rollout_trace_op
-    async def execute(self, instance_id: str, parameters: dict[str, Any], **kwargs) -> tuple[ToolResponse, float, dict]:
+    async def execute(
+        self, instance_id: str, parameters: dict[str, Any], **kwargs
+    ) -> tuple[ToolResponse, float, dict]:
         if self.name == "" or self.name is None or parameters is None:
             error_msg = "Error: 'parameters' is missing or empty."
-            logger.error(f"[MCPTool] {error_msg} Received tool name: {self.name}, parameters: {parameters}")
+            logger.error(
+                f"[MCPTool] {error_msg} Received tool name: {self.name}, parameters: {parameters}"
+            )
             return ToolResponse(text=json.dumps({"result": error_msg})), 0.0, {}
 
         try:

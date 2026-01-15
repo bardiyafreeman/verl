@@ -58,7 +58,10 @@ def process_single_row(row, current_split_name, row_index):
 
     # Build prompt structure
     user_content = user_content_prefix.rstrip("\n") + question
-    prompt = [{"role": "system", "content": system_content}, {"role": "user", "content": user_content}]
+    prompt = [
+        {"role": "system", "content": system_content},
+        {"role": "user", "content": user_content},
+    ]
 
     # Extract ground truth from reward_model or fallback to golden_answers
     reward_model_data = row.get("reward_model")
@@ -73,7 +76,11 @@ def process_single_row(row, current_split_name, row_index):
     # Build tools kwargs structure
     tools_kwargs = {
         "search": {
-            "create_kwargs": {"ground_truth": ground_truth, "question": question, "data_source": data_source_tagged}
+            "create_kwargs": {
+                "ground_truth": ground_truth,
+                "question": question,
+                "data_source": data_source_tagged,
+            }
         }
     }
 
@@ -126,7 +133,9 @@ def main():
                 logger.info(f"Loaded {len(df_raw)} rows from {parquet_filename}")
 
                 def apply_process_row(row, split_name=split):
-                    return process_single_row(row, current_split_name=split_name, row_index=row.name)
+                    return process_single_row(
+                        row, current_split_name=split_name, row_index=row.name
+                    )
 
                 df_processed = df_raw.apply(apply_process_row, axis=1)
 
@@ -158,16 +167,22 @@ def main():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Download Search-R1 from HuggingFace, process, and save to Parquet.")
+    parser = argparse.ArgumentParser(
+        description="Download Search-R1 from HuggingFace, process, and save to Parquet."
+    )
     parser.add_argument(
-        "--hf_repo_id", default="PeterJinGo/nq_hotpotqa_train", help="HuggingFace dataset repository ID."
+        "--hf_repo_id",
+        default="PeterJinGo/nq_hotpotqa_train",
+        help="HuggingFace dataset repository ID.",
     )
     parser.add_argument(
         "--local_dir",
         default="~/data/searchR1_processed_direct",
         help="Local directory to save the processed Parquet files.",
     )
-    parser.add_argument("--hdfs_dir", default=None, help="Optional HDFS directory to copy the Parquet files to.")
+    parser.add_argument(
+        "--hdfs_dir", default=None, help="Optional HDFS directory to copy the Parquet files to."
+    )
 
     args = parser.parse_args()
 

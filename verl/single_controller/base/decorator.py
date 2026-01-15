@@ -97,11 +97,13 @@ def _split_args_kwargs_data_proto_with_auto_padding(chunks, *args, **kwargs):
             # for padding, we only support DataProto with same length
             if data_proto_len is None:
                 data_proto_len = len(obj)
-                padding_size = (chunks - (data_proto_len % chunks)) if (data_proto_len % chunks > 0) else 0
-            else:
-                assert data_proto_len == len(obj), (
-                    f"expecting all arg share same length of {data_proto_len}, but got {len(obj)}"
+                padding_size = (
+                    (chunks - (data_proto_len % chunks)) if (data_proto_len % chunks > 0) else 0
                 )
+            else:
+                assert data_proto_len == len(
+                    obj
+                ), f"expecting all arg share same length of {data_proto_len}, but got {len(obj)}"
             obj.padding(padding_size=padding_size)
         return obj.chunk(chunks=chunks)
 
@@ -188,7 +190,9 @@ def dispatch_dp_compute_data_proto_with_func(worker_group, *args, **kwargs):
     assert isinstance(worker_group, WorkerGroup)
     assert isinstance(args[0], FunctionType)  # NOTE: The first one args is a function!
 
-    splitted_args, splitted_kwargs = _split_args_kwargs_data_proto(worker_group.world_size, *args[1:], **kwargs)
+    splitted_args, splitted_kwargs = _split_args_kwargs_data_proto(
+        worker_group.world_size, *args[1:], **kwargs
+    )
     splitted_args_with_func = [[args[0]] * worker_group.world_size] + splitted_args
     return splitted_args_with_func, splitted_kwargs
 
@@ -199,7 +203,9 @@ def collect_dp_compute_data_proto(worker_group, output):
     from verl.protocol import DataProto
 
     for o in output:
-        assert isinstance(o, DataProto | ray.ObjectRef), f"expecting {o} to be DataProto, but got {type(o)}"
+        assert isinstance(
+            o, DataProto | ray.ObjectRef
+        ), f"expecting {o} to be DataProto, but got {type(o)}"
 
     output = collect_dp_compute(worker_group, output)
     return _concat_data_proto_or_future(output)
@@ -250,9 +256,13 @@ def collect_nd_compute(collect_mask: list[bool], worker_group, output):
     return output_in_dp
 
 
-def dispatch_nd_compute_dataproto(dp_rank_mapping: list[int], dp_size, worker_group, *args, **kwargs):
+def dispatch_nd_compute_dataproto(
+    dp_rank_mapping: list[int], dp_size, worker_group, *args, **kwargs
+):
     splitted_args, splitted_kwargs = _split_args_kwargs_data_proto(dp_size, *args, **kwargs)
-    return dispatch_nd_compute(dp_rank_mapping, dp_size, worker_group, *splitted_args, **splitted_kwargs)
+    return dispatch_nd_compute(
+        dp_rank_mapping, dp_size, worker_group, *splitted_args, **splitted_kwargs
+    )
 
 
 def collect_nd_compute_dataproto(collect_mask: list[bool], worker_group, output):
@@ -262,7 +272,9 @@ def collect_nd_compute_dataproto(collect_mask: list[bool], worker_group, output)
     from verl.protocol import DataProto
 
     for o in output:
-        assert isinstance(o, DataProto | ray.ObjectRef), f"expecting {o} to be DataProto, but got {type(o)}"
+        assert isinstance(
+            o, DataProto | ray.ObjectRef
+        ), f"expecting {o} to be DataProto, but got {type(o)}"
     return _concat_data_proto_or_future(output)
 
 
@@ -326,7 +338,10 @@ DISPATCH_MODE_FN_REGISTRY = {
         "dispatch_fn": dispatch_dp_compute_data_proto_with_func,
         "collect_fn": collect_dp_compute_data_proto,
     },
-    Dispatch.DP_COMPUTE_METRIC: {"dispatch_fn": dispatch_dp_compute_data_proto, "collect_fn": collect_dp_compute},
+    Dispatch.DP_COMPUTE_METRIC: {
+        "dispatch_fn": dispatch_dp_compute_data_proto,
+        "collect_fn": collect_dp_compute,
+    },
     Dispatch.DIRECT_ROLLOUT_METHOD: {
         "dispatch_fn": dummy_direct_rollout_call,
         "collect_fn": dummy_direct_rollout_call,
@@ -344,8 +359,13 @@ def register_dispatch_mode(dispatch_mode_name, dispatch_fn, collect_fn):
     """
     dispatch_mode = Dispatch.register(dispatch_mode_name)
     _check_dispatch_mode(dispatch_mode)
-    assert dispatch_mode not in DISPATCH_MODE_FN_REGISTRY, f"dispatch_mode_name {dispatch_mode_name} already exists"
-    DISPATCH_MODE_FN_REGISTRY[dispatch_mode] = {"dispatch_fn": dispatch_fn, "collect_fn": collect_fn}
+    assert (
+        dispatch_mode not in DISPATCH_MODE_FN_REGISTRY
+    ), f"dispatch_mode_name {dispatch_mode_name} already exists"
+    DISPATCH_MODE_FN_REGISTRY[dispatch_mode] = {
+        "dispatch_fn": dispatch_fn,
+        "collect_fn": collect_fn,
+    }
 
 
 def update_dispatch_mode(dispatch_mode, dispatch_fn, collect_fn):
@@ -354,7 +374,10 @@ def update_dispatch_mode(dispatch_mode, dispatch_fn, collect_fn):
     """
     _check_dispatch_mode(dispatch_mode)
     assert dispatch_mode in DISPATCH_MODE_FN_REGISTRY, f"dispatch_mode {dispatch_mode} not found"
-    DISPATCH_MODE_FN_REGISTRY[dispatch_mode] = {"dispatch_fn": dispatch_fn, "collect_fn": collect_fn}
+    DISPATCH_MODE_FN_REGISTRY[dispatch_mode] = {
+        "dispatch_fn": dispatch_fn,
+        "collect_fn": collect_fn,
+    }
 
 
 def get_predefined_execute_fn(execute_mode):
@@ -370,13 +393,15 @@ def get_predefined_execute_fn(execute_mode):
 
 
 def _check_dispatch_mode(dispatch_mode):
-    assert isinstance(dispatch_mode, Dispatch | dict), (
-        f"dispatch_mode must be a Dispatch or a Dict. Got {dispatch_mode}"
-    )
+    assert isinstance(
+        dispatch_mode, Dispatch | dict
+    ), f"dispatch_mode must be a Dispatch or a Dict. Got {dispatch_mode}"
     if isinstance(dispatch_mode, dict):
         necessary_keys = ["dispatch_fn", "collect_fn"]
         for key in necessary_keys:
-            assert key in dispatch_mode, f"key {key} should be in dispatch_mode if it is a dictionary"
+            assert (
+                key in dispatch_mode
+            ), f"key {key} should be in dispatch_mode if it is a dictionary"
 
 
 def _check_execute_mode(execute_mode):
@@ -398,7 +423,12 @@ def _materialize_futures(*args, **kwargs):
     return new_args, kwargs
 
 
-def register(dispatch_mode=Dispatch.ALL_TO_ALL, execute_mode=Execute.ALL, blocking=True, materialize_futures=True):
+def register(
+    dispatch_mode=Dispatch.ALL_TO_ALL,
+    execute_mode=Execute.ALL,
+    blocking=True,
+    materialize_futures=True,
+):
     """Register a function with distributed execution configuration.
 
     This decorator registers a function with specific dispatch and execution modes

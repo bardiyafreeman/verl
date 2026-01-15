@@ -73,7 +73,9 @@ class SupportedModel(Enum):
 
 
 # Registry for model configuration converters
-MODEL_CONFIG_CONVERTER_REGISTRY: dict[SupportedModel, Callable[[PretrainedConfig, torch.dtype], TransformerConfig]] = {
+MODEL_CONFIG_CONVERTER_REGISTRY: dict[
+    SupportedModel, Callable[[PretrainedConfig, torch.dtype], TransformerConfig]
+] = {
     SupportedModel.LLAMA: hf_to_mcore_config_dense,
     SupportedModel.QWEN2: hf_to_mcore_config_dense,
     SupportedModel.QWEN2_MOE: hf_to_mcore_config_qwen2moe,
@@ -168,7 +170,9 @@ def hf_to_mcore_config(
     """
     assert len(hf_config.architectures) == 1, "Only one architecture is supported for now"
     model = get_supported_model(hf_config.architectures[0])
-    return MODEL_CONFIG_CONVERTER_REGISTRY[model](hf_config, dtype, **override_transformer_config_kwargs)
+    return MODEL_CONFIG_CONVERTER_REGISTRY[model](
+        hf_config, dtype, **override_transformer_config_kwargs
+    )
 
 
 def init_mcore_model(

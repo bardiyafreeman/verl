@@ -107,7 +107,9 @@ class Worker(WorkerHelper):
             int:
                 The dp_rank for the given mesh name.
         """
-        assert mesh_name in self.__dispatch_dp_rank, f"{mesh_name} is not registered in {self.__class__.__name__}"
+        assert (
+            mesh_name in self.__dispatch_dp_rank
+        ), f"{mesh_name} is not registered in {self.__class__.__name__}"
         # note that each rank store its own dp_rank
         return self.__dispatch_dp_rank[mesh_name]
 
@@ -123,7 +125,9 @@ class Worker(WorkerHelper):
             bool:
                 Whether the dp_rank is used for collect.
         """
-        assert mesh_name in self.__collect_dp_rank, f"{mesh_name} is not registered in {self.__class__.__name__}"
+        assert (
+            mesh_name in self.__collect_dp_rank
+        ), f"{mesh_name} is not registered in {self.__class__.__name__}"
         return self.__collect_dp_rank[mesh_name]
 
     @classmethod
@@ -225,7 +229,9 @@ class Worker(WorkerHelper):
             # Otherwise, we will set ROCR_VISIBLE_DEVICES to CUDA_VISIBLE_DEVICES
             # and remove ROCR_VISIBLE_DEVICES.
             if cuda_val:
-                raise ValueError("Please don't set ROCR_VISIBLE_DEVICES when HIP/CUDA_VISIBLE_DEVICES is set.")
+                raise ValueError(
+                    "Please don't set ROCR_VISIBLE_DEVICES when HIP/CUDA_VISIBLE_DEVICES is set."
+                )
 
             cuda_val = os.environ.pop("ROCR_VISIBLE_DEVICES")
             os.environ["CUDA_VISIBLE_DEVICES"] = cuda_val
@@ -244,7 +250,9 @@ class Worker(WorkerHelper):
         """
         This function should only be called inside by WorkerGroup
         """
-        store_env_dict = {f"_{key.lower()}": store.get(f"_{key.lower()}", None) for key in type(self).env_keys()}
+        store_env_dict = {
+            f"_{key.lower()}": store.get(f"_{key.lower()}", None) for key in type(self).env_keys()
+        }
         self.__dict__.update(store_env_dict)  # this is hacky
         # print(f"__dict__: {self.__dict__}")
         for key in type(self).env_keys():

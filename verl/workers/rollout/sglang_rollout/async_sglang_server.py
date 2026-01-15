@@ -44,7 +44,9 @@ class AsyncSGLangServer(AsyncServerBase):
             return
         all_actors = ray.util.list_named_actors(all_namespaces=True)
         matched_actors = [
-            actor for actor in all_actors if actor.get("name", None).startswith(self.wg_prefix + "WorkerDict_")
+            actor
+            for actor in all_actors
+            if actor.get("name", None).startswith(self.wg_prefix + "WorkerDict_")
         ]
 
         gpu_per_node = len(set([actor["name"].split(":")[1] for actor in matched_actors]))
@@ -82,7 +84,9 @@ class AsyncSGLangServer(AsyncServerBase):
         request_id: str,
         image_data: Optional[list[Any]] = None,
     ) -> list[int]:
-        return await self.master_worker.generate.remote(prompt_ids, sampling_params, request_id, image_data=image_data)
+        return await self.master_worker.generate.remote(
+            prompt_ids, sampling_params, request_id, image_data=image_data
+        )
 
     async def wake_up(self):
         if not self.config.rollout.free_cache_engine:

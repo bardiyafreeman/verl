@@ -89,7 +89,9 @@ class ChatModel(BaseChatModel):
         formatted_tools: list = [convert_to_openai_tool(tool) for tool in tools]
 
         # used to remove system prompt prefix when encoding tool response
-        system_prompt = self.tokenizer.apply_chat_template([{}], add_generation_prompt=False, tokenize=True)
+        system_prompt = self.tokenizer.apply_chat_template(
+            [{}], add_generation_prompt=False, tokenize=True
+        )
         kwargs["system_prompt"] = system_prompt
 
         return self.bind(tools=formatted_tools, **kwargs)
@@ -142,7 +144,9 @@ class ChatModel(BaseChatModel):
             request_id=request_id, prompt_ids=prompt_ids, sampling_params=sampling_params
         )
 
-        message = await self._postprocess(request_id, prompt_ids, response_mask, response_ids, **kwargs)
+        message = await self._postprocess(
+            request_id, prompt_ids, response_mask, response_ids, **kwargs
+        )
         generation = ChatGeneration(message=message)
         return ChatResult(generations=[generation])
 
@@ -151,7 +155,9 @@ class ChatModel(BaseChatModel):
         """Get the type of language model used by this chat model."""
         return self.model_name
 
-    async def _preprocess(self, messages: list[BaseMessage], **kwargs: Any) -> tuple[str, list[int], list[int]]:
+    async def _preprocess(
+        self, messages: list[BaseMessage], **kwargs: Any
+    ) -> tuple[str, list[int], list[int]]:
         """Preprocess messages for chat completion.
 
         To ensure strong consistency with policy model, AsyncLLM server generate response with token in token out
@@ -173,9 +179,10 @@ class ChatModel(BaseChatModel):
             tuple[str, list[int], list[int]]: Request id, prompt ids, response mask.
         """
         # messages: [system], human, ai, human|tool, ai, human|tool, ...
-        assert messages[-1].type in ["human", "tool"], (
-            f"Last message must be human or tool, but got {messages[-1].type}"
-        )
+        assert messages[-1].type in [
+            "human",
+            "tool",
+        ], f"Last message must be human or tool, but got {messages[-1].type}"
         loop = asyncio.get_running_loop()
 
         # Case 1: initial chat completion: [system], human
@@ -195,10 +202,12 @@ class ChatModel(BaseChatModel):
         for i in range(len(messages) - 1, -1, -1):
             if messages[i].type == "ai":
                 break
-        assert "prompt_ids" in messages[i].response_metadata, "Last message must have prompt_ids in response_metadata"
-        assert "response_mask" in messages[i].response_metadata, (
-            "Last message must have response_mask in response_metadata"
-        )
+        assert (
+            "prompt_ids" in messages[i].response_metadata
+        ), "Last message must have prompt_ids in response_metadata"
+        assert (
+            "response_mask" in messages[i].response_metadata
+        ), "Last message must have response_mask in response_metadata"
 
         # encode tool response
         tool_responses = convert_to_openai_messages(messages[i + 1 :])
@@ -211,7 +220,10 @@ class ChatModel(BaseChatModel):
         tool_response_ids = tool_response_ids[len(kwargs["system_prompt"]) :]
 
         # stop generation if response length exceeds max response length
-        if len(messages[i].response_metadata["response_mask"]) + len(tool_response_ids) >= self.max_tokens:
+        if (
+            len(messages[i].response_metadata["response_mask"]) + len(tool_response_ids)
+            >= self.max_tokens
+        ):
             raise MaxTokenExceededError(f"Max response length {self.max_tokens} exceeded")
 
         # append tool response to prompt
@@ -224,7 +236,12 @@ class ChatModel(BaseChatModel):
         return request_id, prompt_ids, response_mask
 
     async def _postprocess(
-        self, request_id: str, prompt_ids: list[int], response_mask: list[int], response_ids: list[int], **kwargs: Any
+        self,
+        request_id: str,
+        prompt_ids: list[int],
+        response_mask: list[int],
+        response_ids: list[int],
+        **kwargs: Any,
     ) -> AIMessage:
         """Postprocess response_ids when chat completion is done.
 
@@ -315,7 +332,9 @@ class TruncateStructuredTool(StructuredTool):
                 tool_response = "(truncated)..." + tool_response[-self.max_tool_response_length :]
             else:
                 length = self.max_tool_response_length // 2
-                tool_response = tool_response[:length] + "...(truncated)..." + tool_response[-length:]
+                tool_response = (
+                    tool_response[:length] + "...(truncated)..." + tool_response[-length:]
+                )
 
         return tool_response
 
@@ -337,10 +356,12 @@ def convert_to_agent_output(messages: list[BaseMessage], response_length: int) -
             break
     last_message = messages[i]
     assert last_message.type == "ai", f"Last message must be assistant, but got {last_message.type}"
-    assert "prompt_ids" in last_message.response_metadata, "Last message must have prompt_ids in response_metadata"
-    assert "response_mask" in last_message.response_metadata, (
-        "Last message must have response_mask in response_metadata"
-    )
+    assert (
+        "prompt_ids" in last_message.response_metadata
+    ), "Last message must have prompt_ids in response_metadata"
+    assert (
+        "response_mask" in last_message.response_metadata
+    ), "Last message must have response_mask in response_metadata"
 
     num_turns = 0
     for i in range(len(messages)):

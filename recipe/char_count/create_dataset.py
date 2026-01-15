@@ -138,9 +138,21 @@ if __name__ == "__main__":
     sft_test_dataset.to_parquet(os.path.join(folder, "test.parquet"))
 
     # build RL dataset
-    rl_train_dataset = {"prompt": [], "data_source": [], "ability": [], "reward_model": [], "extra_info": []}
+    rl_train_dataset = {
+        "prompt": [],
+        "data_source": [],
+        "ability": [],
+        "reward_model": [],
+        "extra_info": [],
+    }
 
-    rl_test_dataset = {"prompt": [], "data_source": [], "ability": [], "reward_model": [], "extra_info": []}
+    rl_test_dataset = {
+        "prompt": [],
+        "data_source": [],
+        "ability": [],
+        "reward_model": [],
+        "extra_info": [],
+    }
 
     from verl.utils.reward_score.math import last_boxed_only_string, remove_boxed
 

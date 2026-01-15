@@ -42,7 +42,9 @@ class TestCriticConfig:
         assert yaml_path.exists(), f"Config file not found: {yaml_path}"
 
         with initialize_config_dir(config_dir=os.path.abspath("verl/trainer/config/critic")):
-            test_config = compose(config_name="megatron_critic", overrides=["ppo_micro_batch_size_per_gpu=1"])
+            test_config = compose(
+                config_name="megatron_critic", overrides=["ppo_micro_batch_size_per_gpu=1"]
+            )
 
         megatron_config_obj = omega_conf_to_dataclass(test_config)
 
@@ -74,7 +76,9 @@ class TestCriticConfig:
         assert yaml_path.exists(), f"Config file not found: {yaml_path}"
 
         with initialize_config_dir(config_dir=os.path.abspath("verl/trainer/config/critic")):
-            test_config = compose(config_name="dp_critic", overrides=["ppo_micro_batch_size_per_gpu=1"])
+            test_config = compose(
+                config_name="dp_critic", overrides=["ppo_micro_batch_size_per_gpu=1"]
+            )
 
         fsdp_config_obj = omega_conf_to_dataclass(test_config)
 
@@ -230,7 +234,9 @@ class TestCriticConfig:
         )
         assert dynamic_config.use_dynamic_bsz is True
 
-        with pytest.raises(ValueError, match="You have set both.*micro_batch_size.*AND.*micro_batch_size_per_gpu"):
+        with pytest.raises(
+            ValueError, match="You have set both.*micro_batch_size.*AND.*micro_batch_size_per_gpu"
+        ):
             CriticConfig(
                 strategy="fsdp2",
                 ppo_micro_batch_size=4,
@@ -240,7 +246,8 @@ class TestCriticConfig:
             )
 
         with pytest.raises(
-            ValueError, match="Please set at least one of.*micro_batch_size.*or.*micro_batch_size_per_gpu"
+            ValueError,
+            match="Please set at least one of.*micro_batch_size.*or.*micro_batch_size_per_gpu",
         ):
             CriticConfig(
                 strategy="fsdp2",
@@ -254,24 +261,42 @@ class TestCriticConfig:
         """Test micro batch size divisibility validation in __post_init__."""
         optim = OptimizerConfig(lr=0.1)
         valid_config = CriticConfig(
-            strategy="fsdp2", ppo_micro_batch_size_per_gpu=2, ppo_mini_batch_size=8, use_dynamic_bsz=False, optim=optim
+            strategy="fsdp2",
+            ppo_micro_batch_size_per_gpu=2,
+            ppo_mini_batch_size=8,
+            use_dynamic_bsz=False,
+            optim=optim,
         )
         assert valid_config.ppo_mini_batch_size == 8
         assert valid_config.ppo_micro_batch_size_per_gpu == 2
 
         valid_config_with_mbs = CriticConfig(
-            strategy="fsdp2", ppo_mini_batch_size=8, ppo_micro_batch_size=4, use_dynamic_bsz=False, optim=optim
+            strategy="fsdp2",
+            ppo_mini_batch_size=8,
+            ppo_micro_batch_size=4,
+            use_dynamic_bsz=False,
+            optim=optim,
         )
         assert valid_config_with_mbs.ppo_mini_batch_size == 8
         assert valid_config_with_mbs.ppo_micro_batch_size == 4
 
-        with pytest.raises(ValueError, match="ppo_mini_batch_size.*must be divisible by.*ppo_micro_batch_size"):
+        with pytest.raises(
+            ValueError, match="ppo_mini_batch_size.*must be divisible by.*ppo_micro_batch_size"
+        ):
             CriticConfig(
-                strategy="fsdp2", ppo_mini_batch_size=7, ppo_micro_batch_size=4, use_dynamic_bsz=False, optim=optim
+                strategy="fsdp2",
+                ppo_mini_batch_size=7,
+                ppo_micro_batch_size=4,
+                use_dynamic_bsz=False,
+                optim=optim,
             )
 
         dynamic_config = CriticConfig(
-            strategy="fsdp2", ppo_mini_batch_size=7, ppo_micro_batch_size=4, use_dynamic_bsz=True, optim=optim
+            strategy="fsdp2",
+            ppo_mini_batch_size=7,
+            ppo_micro_batch_size=4,
+            use_dynamic_bsz=True,
+            optim=optim,
         )
         assert dynamic_config.use_dynamic_bsz is True
 
@@ -287,7 +312,8 @@ class TestCriticConfig:
         assert valid_config.ulysses_sequence_parallel_size == 2
 
         with pytest.raises(
-            ValueError, match="When using sequence parallelism for critic, you must enable.*use_remove_padding"
+            ValueError,
+            match="When using sequence parallelism for critic, you must enable.*use_remove_padding",
         ):
             FSDPCriticConfig(
                 ppo_micro_batch_size_per_gpu=2,

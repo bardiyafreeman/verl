@@ -93,7 +93,10 @@ class ParallelLlamaModel(nn.Module):
         )
 
         self.layers = nn.ModuleList(
-            [ParallelLlamaDecoderLayer(config, megatron_config) for _ in range(config.num_hidden_layers)]
+            [
+                ParallelLlamaDecoderLayer(config, megatron_config)
+                for _ in range(config.num_hidden_layers)
+            ]
         )
         self.norm = ParallelLlamaRMSNorm(config, megatron_config)
 
@@ -111,11 +114,13 @@ class ParallelLlamaModel(nn.Module):
 
         if attention_mask is not None:
             # [bsz, seq_len] -> [bsz, 1, tgt_seq_len, src_seq_len]
-            expanded_attn_mask = _expand_mask(attention_mask, inputs_embeds.dtype, tgt_len=input_shape[-1]).to(
-                inputs_embeds.device
-            )
+            expanded_attn_mask = _expand_mask(
+                attention_mask, inputs_embeds.dtype, tgt_len=input_shape[-1]
+            ).to(inputs_embeds.device)
             combined_attention_mask = (
-                expanded_attn_mask if combined_attention_mask is None else expanded_attn_mask + combined_attention_mask
+                expanded_attn_mask
+                if combined_attention_mask is None
+                else expanded_attn_mask + combined_attention_mask
             )
 
         return combined_attention_mask
@@ -140,7 +145,9 @@ class ParallelLlamaModel(nn.Module):
         inputs_embeds = self.embed_tokens(input_ids)
         # embed positions
 
-        attention_mask = self._prepare_decoder_attention_mask(attention_mask, (batch_size, seq_length), inputs_embeds)
+        attention_mask = self._prepare_decoder_attention_mask(
+            attention_mask, (batch_size, seq_length), inputs_embeds
+        )
 
         hidden_states = inputs_embeds
 
@@ -243,7 +250,10 @@ class ParallelLlamaModelRmPad(nn.Module):
         )
 
         self.layers = nn.ModuleList(
-            [ParallelLlamaDecoderLayerRmPad(config, megatron_config) for _ in range(config.num_hidden_layers)]
+            [
+                ParallelLlamaDecoderLayerRmPad(config, megatron_config)
+                for _ in range(config.num_hidden_layers)
+            ]
         )
         self.norm = ParallelLlamaRMSNorm(config, megatron_config)
 
@@ -265,7 +275,9 @@ class ParallelLlamaModelRmPad(nn.Module):
         Returns:
 
         """
-        inputs_embeds = self.embed_tokens(input_ids)  # (1, total_nnz) -> (1, total_nnz, hidden_size)
+        inputs_embeds = self.embed_tokens(
+            input_ids
+        )  # (1, total_nnz) -> (1, total_nnz, hidden_size)
 
         # (1, total_nnz, hidden_size) -> (total_nnz, 1, hidden_size) -> (total_nnz // sp, 1, hidden_size)
         inputs_embeds = inputs_embeds.transpose(0, 1)
@@ -317,7 +329,9 @@ class ParallelLlamaForCausalLMRmPad(nn.Module):
         # all_gather from sequence parallel region is performed inside lm_head
         logits = self.lm_head(hidden_states)[0]
         logits = logits.float()  # (total_nnz_padded, 1, vocab_size // tp)
-        logits = tensor_parallel.gather_from_tensor_model_parallel_region(logits)  # (total_nnz_padded, 1, vocab_size)
+        logits = tensor_parallel.gather_from_tensor_model_parallel_region(
+            logits
+        )  # (total_nnz_padded, 1, vocab_size)
         return logits
 
     def forward(
@@ -396,7 +410,9 @@ class ParallelLlamaForValueRmPad(ParallelLlamaForCausalLMRmPad):
         logits = self.lm_head(hidden_states)  # (total_nnz_padded // tp, 1, 1)
         logits = logits.float()
         if self.megatron_config.sequence_parallel:
-            logits = tensor_parallel.gather_from_sequence_parallel_region(logits, tensor_parallel_output_grad=False)
+            logits = tensor_parallel.gather_from_sequence_parallel_region(
+                logits, tensor_parallel_output_grad=False
+            )
         return logits
 
     def forward(
@@ -425,7 +441,9 @@ class ParallelLlamaModelRmPadPP(nn.Module):
         config: LlamaConfig
     """
 
-    def __init__(self, config: LlamaConfig, megatron_config: ModelParallelConfig, pre_process, post_process):
+    def __init__(
+        self, config: LlamaConfig, megatron_config: ModelParallelConfig, pre_process, post_process
+    ):
         super().__init__()
         self.config: TransformerConfig = convert_config(config, megatron_config)
         self.padding_idx = config.pad_token_id
@@ -439,7 +457,9 @@ class ParallelLlamaModelRmPadPP(nn.Module):
             tp_utils.update_kwargs_with_config(embedding_kwargs, self.megatron_config)
         if pre_process:
             self.embed_tokens = tensor_parallel.VocabParallelEmbedding(
-                num_embeddings=config.vocab_size, embedding_dim=config.hidden_size, **embedding_kwargs
+                num_embeddings=config.vocab_size,
+                embedding_dim=config.hidden_size,
+                **embedding_kwargs,
             )
         else:
             self.embed_tokens = None
@@ -454,7 +474,9 @@ class ParallelLlamaModelRmPadPP(nn.Module):
             self.layers = nn.ModuleList()
             self.num_layer_vpp_chunk = self.num_layer_per_pp // vpp_size
             self.num_layer_this_model = self.num_layer_vpp_chunk
-            offset = vpp_rank * (config.num_hidden_layers // vpp_size) + (pp_rank * self.num_layer_vpp_chunk)
+            offset = vpp_rank * (config.num_hidden_layers // vpp_size) + (
+                pp_rank * self.num_layer_vpp_chunk
+            )
         else:
             self.num_layer_this_model = self.num_layer_per_pp
             offset = pp_rank * self.num_layer_per_pp
@@ -498,7 +520,9 @@ class ParallelLlamaModelRmPadPP(nn.Module):
 
         """
         if self.pre_process:
-            inputs_embeds = self.embed_tokens(input_ids)  # (1, total_nnz) -> (1, total_nnz, hidden_size)
+            inputs_embeds = self.embed_tokens(
+                input_ids
+            )  # (1, total_nnz) -> (1, total_nnz, hidden_size)
 
             # vocab parallel embedding will not do sequence parallel reduce-scatter in open source megatron
             # so need to deal with it by handle here:
@@ -543,11 +567,14 @@ class ParallelLlamaForCausalLMRmPadPP(nn.Module):
         self.config: TransformerConfig = convert_config(config, megatron_config)
         self.megatron_config = megatron_config
         self.model = ParallelLlamaModelRmPadPP(
-            config, megatron_config=megatron_config, pre_process=pre_process, post_process=post_process
+            config,
+            megatron_config=megatron_config,
+            pre_process=pre_process,
+            post_process=post_process,
         )
-        assert share_embeddings_and_output_weights is False, (
-            "Llama Model not supports sharing embedding and output weights"
-        )
+        assert (
+            share_embeddings_and_output_weights is False
+        ), "Llama Model not supports sharing embedding and output weights"
         self.share_embeddings_and_output_weights = share_embeddings_and_output_weights
         self.vocab_size = config.vocab_size
         self.pre_process = pre_process
@@ -634,7 +661,9 @@ class ParallelLlamaForCausalLMRmPadPP(nn.Module):
             hidden_states = outputs
             # print(f'hidden_states.shape = {hidden_states.shape}') # torch.Size([4, 32, 4096])
             logits = self._forward_head(hidden_states)
-            logits = torch.squeeze(logits, dim=1)  # remove the artificial batch dimension # torch.Size([8, 32, 16])
+            logits = torch.squeeze(
+                logits, dim=1
+            )  # remove the artificial batch dimension # torch.Size([8, 32, 16])
 
             # remove padding from sequence parallel
             if self.megatron_config.sequence_parallel:
@@ -670,7 +699,9 @@ class ParallelLlamaForValueRmPadPP(ParallelLlamaForCausalLMRmPadPP):
         logits = self.lm_head(hidden_states)  # (total_nnz_padded // tp, 1, 1)
         logits = logits.float()
         if self.megatron_config.sequence_parallel:
-            logits = tensor_parallel.gather_from_sequence_parallel_region(logits, tensor_parallel_output_grad=False)
+            logits = tensor_parallel.gather_from_sequence_parallel_region(
+                logits, tensor_parallel_output_grad=False
+            )
         return logits
 
     def forward(
@@ -680,7 +711,9 @@ class ParallelLlamaForValueRmPadPP(ParallelLlamaForCausalLMRmPadPP):
         attention_mask: Optional[torch.Tensor] = None,
         position_ids: Optional[torch.LongTensor] = None,
     ) -> tuple | CausalLMOutputWithPast:
-        output = super().forward(input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids)
+        output = super().forward(
+            input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids
+        )
         if self.post_process:
             output.logits = torch.squeeze(output.logits, dim=-1)
             return output

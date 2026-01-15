@@ -72,7 +72,9 @@ class CpuOffloadHookWithOffloadHandler:
 
     def __enter__(self):
         self.inside_context = True
-        torch._C._autograd._push_saved_tensors_default_hooks(self.on_save_for_backward, self.on_get_saved_tensor)
+        torch._C._autograd._push_saved_tensors_default_hooks(
+            self.on_save_for_backward, self.on_get_saved_tensor
+        )
 
     def __exit__(self, *args: Any):
         self.inside_context = False
@@ -198,7 +200,9 @@ class SynchronizedGroupOffloadHandler(OffloadHandler):
         tensor_tag = (self.current_group, self.tensor_count_current_group)
         self.tensor_count_current_group += 1
         assert tensor_tag not in self.tensor_tag_to_state
-        if self.current_group < self.num_offload_group and self.tensor_need_offloading_checker(tensor):
+        if self.current_group < self.num_offload_group and self.tensor_need_offloading_checker(
+            tensor
+        ):
             state = SynchronizedGroupOffloadHandler.offload(tensor)
             self.tensor_tag_to_state[tensor_tag] = state
         else:
@@ -263,7 +267,8 @@ class AsyncDoubleBufferGroupOffloadHandler(SynchronizedGroupOffloadHandler):
     def tensor_push(self, tensor: torch.Tensor, **kwargs) -> Any:
         torch_stray_tensor = isinstance(
             tensor,
-            torch._subclasses.fake_tensor.FakeTensor | torch._subclasses.functional_tensor.FunctionalTensor,
+            torch._subclasses.fake_tensor.FakeTensor
+            | torch._subclasses.functional_tensor.FunctionalTensor,
         )
         need_offload = not torch_stray_tensor
         need_offload = need_offload and self.tensor_need_offloading_checker(tensor)
@@ -444,7 +449,9 @@ class ActivationHandler:
         return tuple(flat_args), tuple(kwarg_keys)
 
     def _unpack_kwargs(self, flat_args, kwarg_keys):
-        assert len(kwarg_keys) <= len(flat_args), f"too many keys {len(kwarg_keys)} vs. {len(flat_args)}"
+        assert len(kwarg_keys) <= len(
+            flat_args
+        ), f"too many keys {len(kwarg_keys)} vs. {len(flat_args)}"
         if len(kwarg_keys) == 0:
             return flat_args, {}
         args = flat_args[: -len(kwarg_keys)]
@@ -518,7 +525,9 @@ def enable_activation_offloading(model, strategy, enable_ckpt=False):
 
     """
 
-    assert strategy == "fsdp" or strategy == "fsdp2", "activation offloading only supports fsdp strategy"
+    assert (
+        strategy == "fsdp" or strategy == "fsdp2"
+    ), "activation offloading only supports fsdp strategy"
     layers = []
 
     def get_layers(module):
@@ -536,7 +545,9 @@ def enable_activation_offloading(model, strategy, enable_ckpt=False):
 
     get_layers(model)
     if len(layers) < 3:
-        logger.warning(f"Find only {len(layers)} fsdp layers, not neccessary to enable async activation offloading")
+        logger.warning(
+            f"Find only {len(layers)} fsdp layers, not neccessary to enable async activation offloading"
+        )
         return
 
     tensor_filter = FSDPParameterFilter()

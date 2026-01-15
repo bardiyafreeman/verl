@@ -20,7 +20,9 @@ from verl.protocol import DataProto
 logger = logging.getLogger(__file__)
 
 
-def calculate_token_list_diff(tensor1: torch.Tensor, tensor2: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+def calculate_token_list_diff(
+    tensor1: torch.Tensor, tensor2: torch.Tensor, mask: torch.Tensor
+) -> torch.Tensor:
     # verify inputs
     if tensor1.numel() == 0 or tensor2.numel() == 0:
         return torch.zeros(tensor1.shape[0], dtype=torch.long, device=tensor1.device)
@@ -45,7 +47,9 @@ def calculate_token_list_diff(tensor1: torch.Tensor, tensor2: torch.Tensor, mask
     return diff_counts
 
 
-def pearson_correlation_coefficient(tensor1: torch.Tensor, tensor2: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+def pearson_correlation_coefficient(
+    tensor1: torch.Tensor, tensor2: torch.Tensor, mask: torch.Tensor
+) -> torch.Tensor:
     # implemention of https://arxiv.org/pdf/2506.13585
     if tensor1.shape != tensor2.shape or mask.shape != tensor1.shape or mask.shape != tensor2.shape:
         return 0
@@ -55,7 +59,9 @@ def pearson_correlation_coefficient(tensor1: torch.Tensor, tensor2: torch.Tensor
     return result[0][1].detach().item()
 
 
-def calculate_log_prob_diff(log_probs1: torch.Tensor, log_probs2: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+def calculate_log_prob_diff(
+    log_probs1: torch.Tensor, log_probs2: torch.Tensor, mask: torch.Tensor
+) -> torch.Tensor:
     full_diff = torch.abs(log_probs1 - log_probs2)
     return torch.masked_select(full_diff, mask)
 
@@ -98,7 +104,9 @@ def calculate_debug_metrics(data: DataProto) -> dict:
     actor_probs = torch.exp(actor_old_log_probs)
     rollout_probs = torch.exp(rollout_old_log_probs)
     response_mask_bool = response_mask.bool()
-    pearson_corrcoef = pearson_correlation_coefficient(actor_probs, rollout_probs, response_mask_bool)
+    pearson_corrcoef = pearson_correlation_coefficient(
+        actor_probs, rollout_probs, response_mask_bool
+    )
     rollout_probs_diff = calculate_log_prob_diff(actor_probs, rollout_probs, response_mask_bool)
     return {
         "training/rollout_probs_diff_valid": 1,

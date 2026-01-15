@@ -219,7 +219,9 @@ class TestBootstrapMetric(unittest.TestCase):
         reduce_fns = [np.mean, np.max]
 
         # Use a fixed seed for reproducibility
-        result = bootstrap_metric(data, subset_size=3, reduce_fns=reduce_fns, n_bootstrap=100, seed=42)
+        result = bootstrap_metric(
+            data, subset_size=3, reduce_fns=reduce_fns, n_bootstrap=100, seed=42
+        )
 
         # Check that we get two results (one for each reduce_fn)
         self.assertEqual(len(result), 2)

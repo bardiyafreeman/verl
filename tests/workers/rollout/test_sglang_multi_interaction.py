@@ -154,8 +154,12 @@ class TestSGLangMultiInteraction:
                 assert "mock_agent2" in rollout.interaction_map
 
                 # Use class name comparison instead of isinstance for multi-process compatibility
-                assert rollout.interaction_map["mock_agent1"].__class__.__name__ == "MockInteraction"
-                assert rollout.interaction_map["mock_agent2"].__class__.__name__ == "MockInteraction"
+                assert (
+                    rollout.interaction_map["mock_agent1"].__class__.__name__ == "MockInteraction"
+                )
+                assert (
+                    rollout.interaction_map["mock_agent2"].__class__.__name__ == "MockInteraction"
+                )
 
                 # Also check that they are instances of BaseInteraction (which should work across processes)
                 assert isinstance(rollout.interaction_map["mock_agent1"], BaseInteraction)
@@ -201,7 +205,11 @@ class TestSGLangMultiInteraction:
                 )
 
                 # Test interaction selection logic
-                from verl.workers.rollout.schemas import AsyncRolloutRequest, AsyncRolloutRequestStateEnum, Message
+                from verl.workers.rollout.schemas import (
+                    AsyncRolloutRequest,
+                    AsyncRolloutRequestStateEnum,
+                    Message,
+                )
 
                 # Create a mock request with specific interaction name
                 req = AsyncRolloutRequest(

@@ -18,7 +18,9 @@ import verl
 import verl.utils.torch_functional as verl_F
 
 
-def compute_rloo_advantage_return(data: verl.DataProto, response_mask: torch.Tensor, n_samples, config):
+def compute_rloo_advantage_return(
+    data: verl.DataProto, response_mask: torch.Tensor, n_samples, config
+):
     # calculate rloo reward on different reward sources, and sum again
     def masked_rloo(reward_tensor_original, mask_tensor):
         reward_tensor = reward_tensor_original.clone()
@@ -26,15 +28,21 @@ def compute_rloo_advantage_return(data: verl.DataProto, response_mask: torch.Ten
         for start_pos in range(0, reward_tensor.shape[0], n_samples):
             cur_rewards_mean = torch.cat(
                 [
-                    reward_tensor[pos : pos + 1][mask_tensor[pos : pos + 1]].mean(dim=0, keepdim=True)
+                    reward_tensor[pos : pos + 1][mask_tensor[pos : pos + 1]].mean(
+                        dim=0, keepdim=True
+                    )
                     for pos in range(start_pos, start_pos + n_samples)
                 ],
                 dim=0,
             )
             cur_rewards_sum = cur_rewards_mean.sum()
             cur_reward_baseline = cur_rewards_sum / (n_samples - 1)
-            reward_tensor[start_pos : start_pos + n_samples][mask_tensor[start_pos : start_pos + n_samples]] = (
-                reward_tensor[start_pos : start_pos + n_samples][mask_tensor[start_pos : start_pos + n_samples]]
+            reward_tensor[start_pos : start_pos + n_samples][
+                mask_tensor[start_pos : start_pos + n_samples]
+            ] = (
+                reward_tensor[start_pos : start_pos + n_samples][
+                    mask_tensor[start_pos : start_pos + n_samples]
+                ]
                 * (n_samples / (n_samples - 1))
                 - cur_reward_baseline
             )
@@ -48,7 +56,9 @@ def compute_rloo_advantage_return(data: verl.DataProto, response_mask: torch.Ten
             reward_tensor = data.batch["rm_scores"]
             reward_mask = response_mask.bool()
 
-            reward_tensors.append(masked_rloo(reward_tensor, reward_mask) * config.algorithm.reward_dpo_coef)
+            reward_tensors.append(
+                masked_rloo(reward_tensor, reward_mask) * config.algorithm.reward_dpo_coef
+            )
 
         if "acc" in data.batch.keys() and config.algorithm.reward_gt_coef != 0.0:
             reward_tensor = torch.zeros_like(response_mask, dtype=torch.float32)
@@ -59,19 +69,33 @@ def compute_rloo_advantage_return(data: verl.DataProto, response_mask: torch.Ten
             valid_response_length = data.batch["attention_mask"][:, prompt_length:].sum(-1)
 
             reward_mask[
-                torch.arange(0, valid_response_length.shape[0], dtype=torch.long, device=valid_response_length.device),
+                torch.arange(
+                    0,
+                    valid_response_length.shape[0],
+                    dtype=torch.long,
+                    device=valid_response_length.device,
+                ),
                 valid_response_length - 1,
             ] = True
             reward_tensor[
-                torch.arange(0, valid_response_length.shape[0], dtype=torch.long, device=valid_response_length.device),
+                torch.arange(
+                    0,
+                    valid_response_length.shape[0],
+                    dtype=torch.long,
+                    device=valid_response_length.device,
+                ),
                 valid_response_length - 1,
             ] = data.batch["acc"]
 
-            reward_tensors.append(masked_rloo(reward_tensor, reward_mask) * config.algorithm.reward_gt_coef)
+            reward_tensors.append(
+                masked_rloo(reward_tensor, reward_mask) * config.algorithm.reward_gt_coef
+            )
 
         final_reward_tensor = sum(reward_tensors)
 
-        returns = (final_reward_tensor * response_mask).flip(dims=[-1]).cumsum(dim=-1).flip(dims=[-1])
+        returns = (
+            (final_reward_tensor * response_mask).flip(dims=[-1]).cumsum(dim=-1).flip(dims=[-1])
+        )
 
         advantages = returns.clone()
         advantages = verl_F.masked_whiten(advantages, response_mask)
@@ -85,7 +109,9 @@ def compute_ce_dpo_loss_rm(token_level_scores, acc, response_mask, beta):
     return cur_dpo_loss
 
 
-def compute_detach_dpo_loss_rm(token_level_scores, acc, Q_bc, acc_bc, response_mask, beta, bon_mode="none"):
+def compute_detach_dpo_loss_rm(
+    token_level_scores, acc, Q_bc, acc_bc, response_mask, beta, bon_mode="none"
+):
     # we always assume that the BoN size equals n_samples
     # mode1: use acc as rm
     # mode2: use Q as rm
@@ -105,10 +131,14 @@ def compute_detach_dpo_loss_rm(token_level_scores, acc, Q_bc, acc_bc, response_m
         n_samples = acc_bc.shape[1]
         if bon_mode == "bon_rm":
             for i in range(token_level_scores.shape[0]):
-                weight[i] = n_samples * torch.pow((Q_bc[i] * beta <= cur_Q[i]).float().mean(), n_samples - 1)
+                weight[i] = n_samples * torch.pow(
+                    (Q_bc[i] * beta <= cur_Q[i]).float().mean(), n_samples - 1
+                )
         elif bon_mode == "bon_acc":
             for i in range(token_level_scores.shape[0]):
-                weight[i] = n_samples * torch.pow((acc_bc[i] <= acc[i]).float().mean(), n_samples - 1)
+                weight[i] = n_samples * torch.pow(
+                    (acc_bc[i] <= acc[i]).float().mean(), n_samples - 1
+                )
         else:
             raise NotImplementedError
         dpo_loss = (dpo_loss * weight).sum()
@@ -120,7 +150,8 @@ def compute_dpo_accuracy(token_level_scores, acc, response_mask, n_samples):
     dpo_acc = []
     for start_id in range(0, token_level_scores.shape[0], n_samples):
         cur_scores = (
-            token_level_scores[start_id : start_id + n_samples] * response_mask[start_id : start_id + n_samples]
+            token_level_scores[start_id : start_id + n_samples]
+            * response_mask[start_id : start_id + n_samples]
         ).sum(dim=1)
 
         def get_upper_triangle(tensor_x):
@@ -144,4 +175,8 @@ def compute_dpo_accuracy(token_level_scores, acc, response_mask, n_samples):
 
 
 def compute_dpo_abs_accuracy(token_level_scores, acc, response_mask, n_samples):
-    return (torch.sign((token_level_scores * response_mask).sum(dim=-1)) == torch.sign(acc * 2 - 1)).float().mean()
+    return (
+        (torch.sign((token_level_scores * response_mask).sum(dim=-1)) == torch.sign(acc * 2 - 1))
+        .float()
+        .mean()
+    )

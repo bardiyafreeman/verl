@@ -48,7 +48,12 @@ class TestConfigComparison(unittest.TestCase):
     ]
 
     def _compare_configs_recursively(
-        self, current_config, legacy_config, path="", legacy_allow_missing=True, current_allow_missing=False
+        self,
+        current_config,
+        legacy_config,
+        path="",
+        legacy_allow_missing=True,
+        current_allow_missing=False,
     ):
         """Recursively compare two OmegaConf configs and assert they are identical.
 
@@ -87,14 +92,18 @@ class TestConfigComparison(unittest.TestCase):
             for key in current_keys:
                 current_path = f"{path}.{key}" if path else key
                 if key in legacy_config:
-                    self._compare_configs_recursively(current_config[key], legacy_config[key], current_path)
+                    self._compare_configs_recursively(
+                        current_config[key], legacy_config[key], current_path
+                    )
         elif isinstance(current_config, list) and isinstance(legacy_config, list):
             self.assertEqual(
                 len(current_config),
                 len(legacy_config),
                 f"List lengths differ at {path}: current={len(current_config)}, legacy={len(legacy_config)}",
             )
-            for i, (current_item, legacy_item) in enumerate(zip(current_config, legacy_config, strict=True)):
+            for i, (current_item, legacy_item) in enumerate(
+                zip(current_config, legacy_config, strict=True)
+            ):
                 self._compare_configs_recursively(current_item, legacy_item, f"{path}[{i}]")
         elif path not in _BREAKING_CHANGES:
             self.assertEqual(

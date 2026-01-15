@@ -124,7 +124,11 @@ def call_search_api(
 
     # If loop finishes without returning success, return the last recorded error
     logger.error(f"{log_prefix}Search API call failed. Last error: {last_error}")
-    return None, last_error.replace(log_prefix, "API Call Failed: ") if last_error else "API Call Failed after retries"
+    return None, (
+        last_error.replace(log_prefix, "API Call Failed: ")
+        if last_error
+        else "API Call Failed after retries"
+    )
 
 
 def _passages2string(retrieval_result):
@@ -198,7 +202,9 @@ def perform_single_search_batch(
         "formatted_result": None,
     }
 
-    result_text = json.dumps({"result": "Search request failed or timed out after retries."}, ensure_ascii=False)
+    result_text = json.dumps(
+        {"result": "Search request failed or timed out after retries."}, ensure_ascii=False
+    )
 
     if error_msg:
         metadata["status"] = "api_error"

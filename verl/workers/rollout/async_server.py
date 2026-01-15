@@ -119,7 +119,9 @@ class AsyncServerBase(ABC):
 
 
 def async_server_class(
-    rollout_backend: str, rollout_backend_module: Optional[str] = None, rollout_backend_class: Optional[str] = None
+    rollout_backend: str,
+    rollout_backend_module: Optional[str] = None,
+    rollout_backend_class: Optional[str] = None,
 ) -> type[AsyncServerBase]:
     """Get async server class.
 
@@ -148,7 +150,9 @@ def async_server_class(
             raise NotImplementedError(f"rollout backend {rollout_backend} is not supported")
 
     if rollout_backend_module is None or rollout_backend_class is None:
-        raise ValueError("rollout_backend_module and rollout_backend_class must be both provided for customization")
+        raise ValueError(
+            "rollout_backend_module and rollout_backend_class must be both provided for customization"
+        )
 
     from verl.utils.import_utils import load_extern_type
 

@@ -220,14 +220,20 @@ class MegatronModelMerger(BaseModelMerger):
         """
 
         # init hf config
-        self.pipeline_shards = get_dynamic_pipeline_shards(self.hf_config.num_hidden_layers, self.world_size)
+        self.pipeline_shards = get_dynamic_pipeline_shards(
+            self.hf_config.num_hidden_layers, self.world_size
+        )
         print(f"Pipeline shards: {self.pipeline_shards}, total layers: {sum(self.pipeline_shards)}")
 
         tf_config = hf_to_mcore_config(
             self.hf_config,
             torch.bfloat16,
-            num_layers_in_first_pipeline_stage=self.pipeline_shards[0] if len(self.pipeline_shards) > 1 else None,
-            num_layers_in_last_pipeline_stage=self.pipeline_shards[-1] if len(self.pipeline_shards) > 2 else None,
+            num_layers_in_first_pipeline_stage=(
+                self.pipeline_shards[0] if len(self.pipeline_shards) > 1 else None
+            ),
+            num_layers_in_last_pipeline_stage=(
+                self.pipeline_shards[-1] if len(self.pipeline_shards) > 2 else None
+            ),
         )
         tf_config.use_cpu_initialization = self.config.use_cpu_initialization
         tie_word_embeddings = getattr(self.hf_config, "tie_word_embeddings", False)
@@ -324,9 +330,9 @@ class MegatronModelMerger(BaseModelMerger):
             q_lst, k_lst, v_lst = [], [], []
             assert config.num_attention_heads % config.num_key_value_heads == 0
             num_q_per_kv = config.num_attention_heads // config.num_key_value_heads
-            assert tensor.shape[0] % (num_q_per_kv + 2) == 0, (
-                f"Tensor shape {tensor.shape} is not divisible by {num_q_per_kv + 2}"
-            )
+            assert (
+                tensor.shape[0] % (num_q_per_kv + 2) == 0
+            ), f"Tensor shape {tensor.shape} is not divisible by {num_q_per_kv + 2}"
             kv_size = tensor.shape[0] // (num_q_per_kv + 2)
             split_size = [kv_size * num_q_per_kv, kv_size, kv_size]
 
@@ -346,7 +352,9 @@ class MegatronModelMerger(BaseModelMerger):
         else:
             return [tensor]
 
-    def _merge_state_dicts(self, model_state_dict_list: list[dict[str, Any]]) -> dict[str, torch.Tensor]:
+    def _merge_state_dicts(
+        self, model_state_dict_list: list[dict[str, Any]]
+    ) -> dict[str, torch.Tensor]:
         state_dict = {}
         layers_cum = 0
         if self.world_size > 1:
@@ -366,7 +374,9 @@ class MegatronModelMerger(BaseModelMerger):
 
                 self._check_megatron_state_key(key)
                 hf_name = self._replace_name(key, self.params_mapping)
-                assert hf_name is not None, f"Failed to convert layer name [{key}] from megatron to huggingface."
+                assert (
+                    hf_name is not None
+                ), f"Failed to convert layer name [{key}] from megatron to huggingface."
                 if "model.layers." in hf_name:
                     local_layer_no = int(hf_name.split(".")[2])
                     layers_handled = max(local_layer_no, layers_handled)
@@ -375,7 +385,9 @@ class MegatronModelMerger(BaseModelMerger):
                     new_key_list[2] = str(global_layer_no)
                     hf_name = ".".join(new_key_list)
                 else:
-                    warnings.warn(f"hf_name {hf_name} will not be fixed with layer number", stacklevel=2)
+                    warnings.warn(
+                        f"hf_name {hf_name} will not be fixed with layer number", stacklevel=2
+                    )
 
                 if "mlp.experts." in hf_name and ".weight" in hf_name:
                     name_prefix, expert_id = hf_name.split(".weight")
@@ -402,7 +414,9 @@ class MegatronModelMerger(BaseModelMerger):
                     state_dict[hf_name.replace("gate_up", "gate")] = split_tensor[0]
                     state_dict[hf_name.replace("gate_up", "up")] = split_tensor[1]
                 shape_info = (
-                    split_tensor.shape if isinstance(split_tensor, torch.Tensor) else [t.shape for t in split_tensor]
+                    split_tensor.shape
+                    if isinstance(split_tensor, torch.Tensor)
+                    else [t.shape for t in split_tensor]
                 )
                 print(f"converted {key} to {hf_name} with shape {shape_info}")
 
@@ -431,9 +445,9 @@ class MegatronModelMerger(BaseModelMerger):
         keys_chunk = np.array_split(np.array(keys), layer_this_rank * saves_per_layer)
         numel = 0
 
-        assert len(keys_chunk) == layer_this_rank * saves_per_layer, (
-            f"Expected {len(keys_chunk)} chunks, but got {layer_this_rank * saves_per_layer} for rank {self.rank}."
-        )
+        assert (
+            len(keys_chunk) == layer_this_rank * saves_per_layer
+        ), f"Expected {len(keys_chunk)} chunks, but got {layer_this_rank * saves_per_layer} for rank {self.rank}."
 
         # save to model shards manually
         target_dir = Path(self.config.target_dir)
@@ -470,8 +484,12 @@ class MegatronModelMerger(BaseModelMerger):
 
             self.model_config.save_pretrained(self.config.target_dir)
 
-            processor = hf_processor(self.hf_model_config_path, trust_remote_code=self.config.trust_remote_code)
-            tokenizer = hf_tokenizer(self.hf_model_config_path, trust_remote_code=self.config.trust_remote_code)
+            processor = hf_processor(
+                self.hf_model_config_path, trust_remote_code=self.config.trust_remote_code
+            )
+            tokenizer = hf_tokenizer(
+                self.hf_model_config_path, trust_remote_code=self.config.trust_remote_code
+            )
             if processor is not None:
                 print(f"Saving processor to {self.config.target_dir}")
                 processor.save_pretrained(self.config.target_dir)

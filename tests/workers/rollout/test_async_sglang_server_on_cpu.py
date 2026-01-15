@@ -35,7 +35,10 @@ class TestAsyncSGLangServer:
 
     @pytest.mark.asyncio
     @patch("verl.workers.rollout.sglang_rollout.async_sglang_server.ray.util.list_named_actors")
-    @patch("verl.workers.rollout.async_server.AsyncServerBase._start_fastapi_server", new_callable=AsyncMock)
+    @patch(
+        "verl.workers.rollout.async_server.AsyncServerBase._start_fastapi_server",
+        new_callable=AsyncMock,
+    )
     @pytest.mark.filterwarnings("ignore:Ray state API is no longer experimental:DeprecationWarning")
     async def test_init_engine(self, mock_start_fastapi_server, mock_list_actors, server_config):
         from verl.workers.rollout.sglang_rollout.async_sglang_server import AsyncSGLangServer

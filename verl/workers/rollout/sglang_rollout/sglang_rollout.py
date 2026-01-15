@@ -54,7 +54,11 @@ from verl.interactions.base import BaseInteraction
 from verl.interactions.utils.interaction_registry import initialize_interactions_from_config
 from verl.third_party.sglang import parallel_state as sglang_ps
 from verl.tools.base_tool import BaseTool
-from verl.tools.schemas import OpenAIFunctionCallSchema, OpenAIFunctionParsedSchema, OpenAIFunctionToolCall
+from verl.tools.schemas import (
+    OpenAIFunctionCallSchema,
+    OpenAIFunctionParsedSchema,
+    OpenAIFunctionToolCall,
+)
 from verl.tools.utils.tool_registry import initialize_tools_from_config
 from verl.utils.net_utils import is_ipv6
 from verl.utils.profiler import GPUMemoryLogger
@@ -153,7 +157,9 @@ class AsyncEngine(sglang.srt.entrypoints.engine.Engine):
             obj = ResumeMemoryOccupationReqInput(tags=tags)
         return await self.tokenizer_manager.resume_memory_occupation(obj, None)
 
-    async def update_weights_from_tensor(self, update_weights_request: UpdateWeightsFromTensorReqInput):
+    async def update_weights_from_tensor(
+        self, update_weights_request: UpdateWeightsFromTensorReqInput
+    ):
         return await self.tokenizer_manager.update_weights_from_tensor(update_weights_request, None)
 
     async def flush_cache(self):
@@ -188,7 +194,8 @@ def _extract_logprob_from_output(output):
     def _map_each_response(resp):
         input_token_logprobs = resp["meta_info"]["input_token_logprobs"]
         log_probs, output_token_ids = zip(
-            *[(log_prob, token_ids) for log_prob, token_ids, _ in input_token_logprobs[1:]], strict=False
+            *[(log_prob, token_ids) for log_prob, token_ids, _ in input_token_logprobs[1:]],
+            strict=False,
         )
         return torch.tensor(output_token_ids), torch.tensor(log_probs)
 
@@ -206,12 +213,15 @@ def _post_process_outputs(processing_class, output):
             # This is when processing_class is a tokenizer
             tokenizer = processing_class
         except AttributeError as e:
-            raise ValueError(f"Cannot get tokenizer from processing_class {processing_class}") from e
+            raise ValueError(
+                f"Cannot get tokenizer from processing_class {processing_class}"
+            ) from e
 
     def _map_each_response(resp):
         output_token_logprobs = resp["meta_info"]["output_token_logprobs"]
         log_probs, output_token_ids = zip(
-            *[(log_prob, token_ids) for log_prob, token_ids, _ in output_token_logprobs], strict=True
+            *[(log_prob, token_ids) for log_prob, token_ids, _ in output_token_logprobs],
+            strict=True,
         )
         return torch.tensor(output_token_ids), torch.tensor(log_probs)
 
@@ -221,10 +231,16 @@ def _post_process_outputs(processing_class, output):
     for output_token_ids, log_probs in out_map:
         batched_output_token_ids.append(output_token_ids)
         batched_logprobs.append(log_probs)
-    pad_token_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
-    batched_output_token_ids = pad_sequence(batched_output_token_ids, batch_first=True, padding_value=pad_token_id)
+    pad_token_id = (
+        tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
+    )
+    batched_output_token_ids = pad_sequence(
+        batched_output_token_ids, batch_first=True, padding_value=pad_token_id
+    )
     if len(batched_logprobs) > 0:
-        batched_logprobs = pad_sequence(batched_logprobs, batch_first=True, padding_value=pad_token_id)
+        batched_logprobs = pad_sequence(
+            batched_logprobs, batch_first=True, padding_value=pad_token_id
+        )
     return batched_output_token_ids, batched_logprobs
 
 
@@ -242,7 +258,9 @@ def get_tool_call_parser_type(
                 # This is when processing_class is a processor
                 tokenizer_vocab = processing_class.tokenizer.get_vocab()
             except AttributeError as e:
-                raise ValueError(f"Cannot get vocab from processing_class {processing_class}") from e
+                raise ValueError(
+                    f"Cannot get vocab from processing_class {processing_class}"
+                ) from e
 
         if parser.bot_token.strip() in tokenizer_vocab and (
             parser.eot_token == "" or parser.eot_token.strip() in tokenizer_vocab
@@ -325,15 +343,17 @@ class SGLangRollout(BaseRollout):
                 # This is when processing_class is a processor
                 self.pad_token_id = self.processing_class.tokenizer.pad_token_id
             except AttributeError as e:
-                raise ValueError(f"Cannot get pad_token_id from processing_class {self.processing_class}") from e
+                raise ValueError(
+                    f"Cannot get pad_token_id from processing_class {self.processing_class}"
+                ) from e
 
     def _init_distributed_env(self, device_mesh_cpu, **kwargs):
         self._device_mesh_cpu = device_mesh_cpu
         os.environ.setdefault("SGL_DISABLE_TP_MEMORY_INBALANCE_CHECK", "true")
         self.tensor_parallel_size = self.config.get("tensor_model_parallel_size", 1)
-        assert self.tensor_parallel_size <= dist.get_world_size(), (
-            "tensor parallel size should be less than or equal to the world size"
-        )
+        assert (
+            self.tensor_parallel_size <= dist.get_world_size()
+        ), "tensor parallel size should be less than or equal to the world size"
         self.train_tp = kwargs.get("train_tp", None)
         if self.train_tp is not None:
             # deployed with megatron
@@ -362,12 +382,16 @@ class SGLangRollout(BaseRollout):
         self._tp_rank = self._device_mesh_cpu["tp"].get_local_rank()
         self._tp_size = self._device_mesh_cpu["tp"].size()
         if self._rank == 0:
-            logger.info(f"_init_distributed_env: :tp_world: {self._tp_size}, global_world: {world_size}")
+            logger.info(
+                f"_init_distributed_env: :tp_world: {self._tp_size}, global_world: {world_size}"
+            )
         # get tp_rank of this process in this tp group
         visible_devices = [None] * self._device_mesh_cpu.size(1)
 
         torch.distributed.all_gather_object(
-            visible_devices, os.environ["CUDA_VISIBLE_DEVICES"], self._device_mesh_cpu.get_group("tp")
+            visible_devices,
+            os.environ["CUDA_VISIBLE_DEVICES"],
+            self._device_mesh_cpu.get_group("tp"),
         )
         self.visible_devices_set = set(",".join(visible_devices).split(","))
         os.environ["CUDA_VISIBLE_DEVICES"] = ",".join(sorted(list(self.visible_devices_set)))
@@ -382,7 +406,9 @@ class SGLangRollout(BaseRollout):
         max_position_embeddings = None
         if hasattr(model_hf_config, "max_position_embeddings"):
             max_position_embeddings = model_hf_config.max_position_embeddings
-        elif hasattr(model_hf_config, "llm_config") and hasattr(model_hf_config.llm_config, "max_position_embeddings"):
+        elif hasattr(model_hf_config, "llm_config") and hasattr(
+            model_hf_config.llm_config, "max_position_embeddings"
+        ):
             max_position_embeddings = model_hf_config.llm_config.max_position_embeddings
         elif hasattr(model_hf_config, "text_config") and hasattr(
             model_hf_config.text_config, "max_position_embeddings"
@@ -392,9 +418,9 @@ class SGLangRollout(BaseRollout):
             raise ValueError("max_position_embeddings not found in model_hf_config")
         rope_scaling_config = getattr(model_hf_config, "rope_scaling", None)
         if not rope_scaling_config:
-            assert max_position_embeddings >= self.config.prompt_length + self.config.response_length, (
-                "model context length should be greater than total sequence length"
-            )
+            assert (
+                max_position_embeddings >= self.config.prompt_length + self.config.response_length
+            ), "model context length should be greater than total sequence length"
         else:
             # handle type where there's a length extend factor
             # see https://qwen.readthedocs.io/en/latest/deployment/vllm.html#extended-context-support
@@ -433,7 +459,9 @@ class SGLangRollout(BaseRollout):
         else:
             dist_init_addr = None
 
-        load_format = "dummy" if self.config.load_format.startswith("dummy") else self.config.load_format
+        load_format = (
+            "dummy" if self.config.load_format.startswith("dummy") else self.config.load_format
+        )
         tp_size_per_node = self._tp_size // nnodes
         node_rank = self._tp_rank // tp_size_per_node
         first_rank_in_node = self._tp_rank % tp_size_per_node == 0
@@ -557,7 +585,9 @@ class SGLangRollout(BaseRollout):
         interaction_config_file = config.multi_turn.interaction_config_path
         interaction_map = initialize_interactions_from_config(interaction_config_file)
 
-        logger.info(f"Initialize interactions from configuration: interaction_map: {list(interaction_map.keys())}")
+        logger.info(
+            f"Initialize interactions from configuration: interaction_map: {list(interaction_map.keys())}"
+        )
         return interaction_map
 
     @GPUMemoryLogger(role="sglang rollout", logger=logger)
@@ -646,7 +676,10 @@ class SGLangRollout(BaseRollout):
         non_tensor_batch = prompts.non_tensor_batch
         if "raw_prompt_ids" not in non_tensor_batch:
             non_tensor_batch["raw_prompt_ids"] = np.array(
-                [_pre_process_inputs(self.pad_token_id, idx[i]).tolist() for i in range(batch_size)],
+                [
+                    _pre_process_inputs(self.pad_token_id, idx[i]).tolist()
+                    for i in range(batch_size)
+                ],
                 dtype=object,
             )
 
@@ -662,13 +695,16 @@ class SGLangRollout(BaseRollout):
                         "prompt_token_ids": raw_prompt_ids,
                         "multi_modal_data": multi_modal_data,
                         "image_data": (
-                            multi_modal_data.get("image", None) if isinstance(multi_modal_data, dict) else None
+                            multi_modal_data.get("image", None)
+                            if isinstance(multi_modal_data, dict)
+                            else None
                         ),
                     }
                 )
         else:
             sglang_inputs = [
-                {"prompt_token_ids": raw_prompt_ids} for raw_prompt_ids in non_tensor_batch.pop("raw_prompt_ids")
+                {"prompt_token_ids": raw_prompt_ids}
+                for raw_prompt_ids in non_tensor_batch.pop("raw_prompt_ids")
             ]
 
         for input_data in sglang_inputs:
@@ -750,7 +786,9 @@ class SGLangRollout(BaseRollout):
             rollout_log_probs = out[1].to(idx.device)
 
         if response.shape[1] < self.config.response_length:
-            response = pad_sequence_to_length(response, self.config.response_length, self.pad_token_id)
+            response = pad_sequence_to_length(
+                response, self.config.response_length, self.pad_token_id
+            )
             if self.config.calculate_log_probs:
                 rollout_log_probs = pad_sequence_to_length(
                     rollout_log_probs, self.config.response_length, self.pad_token_id
@@ -857,20 +895,28 @@ class SGLangRollout(BaseRollout):
                             self._tool_map[tool_call.function.name].execute(
                                 _req.request_id,
                                 tool_call.function.arguments,
-                                **_req.tools_kwargs[tool_call.function.name].get("execute_kwargs", {}),
+                                **_req.tools_kwargs[tool_call.function.name].get(
+                                    "execute_kwargs", {}
+                                ),
                             )
                             for tool_call in parsed_tool_calls
                         ]
                     )
-                    _req.add_tool_response_messages(self.processing_class, [resp for resp, _, _ in tool_call_results])
-                    for tool_call, (resp, reward, metrics) in zip(parsed_tool_calls, tool_call_results, strict=True):
+                    _req.add_tool_response_messages(
+                        self.processing_class, [resp for resp, _, _ in tool_call_results]
+                    )
+                    for tool_call, (resp, reward, metrics) in zip(
+                        parsed_tool_calls, tool_call_results, strict=True
+                    ):
                         _req.update_metrics(metrics, tool_call.function.name)
                     if len(_req.input_ids) >= self.config.max_model_len:
                         finish_reason_type = FinishReasonTypeEnum.STOP
                         break
                     _req.state = AsyncRolloutRequestStateEnum.RUNNING
                 else:
-                    raise ValueError(f"Unexpected tool calling last message state: {_req.messages[-1]}")
+                    raise ValueError(
+                        f"Unexpected tool calling last message state: {_req.messages[-1]}"
+                    )
             elif _req.state == AsyncRolloutRequestStateEnum.RUNNING:
                 # Only continue the conversation if the prompt length is not greater than max_model_len - 1,
                 # since SGLang raises an error when max_new_tokens + 1 is greater to max_model_len (the extra
@@ -894,22 +940,31 @@ class SGLangRollout(BaseRollout):
                 )
                 if video_data:
                     logger.warning(
-                        "video support is not implemented yet, current length of video data is %d", len(video_data)
+                        "video support is not implemented yet, current length of video data is %d",
+                        len(video_data),
                     )
 
-                output = await self._handle_engine_call(_req, request_sampling_params, image_data=image_data)
+                output = await self._handle_engine_call(
+                    _req, request_sampling_params, image_data=image_data
+                )
                 content = output["text"]
-                finish_reason_type = FinishReasonTypeEnum.from_str(output["meta_info"]["finish_reason"]["type"])
+                finish_reason_type = FinishReasonTypeEnum.from_str(
+                    output["meta_info"]["finish_reason"]["type"]
+                )
                 current_turns += 1
                 if finish_reason_type == FinishReasonTypeEnum.LENGTH:
                     _req.add_assistant_message(self.processing_class, content)
                     break
                 else:
-                    if self._function_call_parser and self._function_call_parser.has_tool_call(content):
+                    if self._function_call_parser and self._function_call_parser.has_tool_call(
+                        content
+                    ):
                         finish_reason_type = FinishReasonTypeEnum.TOOL_CALL
                         _req.state = AsyncRolloutRequestStateEnum.TOOL_CALLING
                         try:
-                            normed_content, tool_calls = self._function_call_parser.parse_non_stream(content)
+                            normed_content, tool_calls = (
+                                self._function_call_parser.parse_non_stream(content)
+                            )
                         except JSONDecodeError:
                             normed_content = content
                             tool_calls = []
@@ -918,10 +973,12 @@ class SGLangRollout(BaseRollout):
                             tool_calls = []
                         parsed_tool_calls = []
                         for tool_call in tool_calls:
-                            function, has_decode_error = OpenAIFunctionCallSchema.from_openai_function_parsed_schema(
-                                OpenAIFunctionParsedSchema(
-                                    name=tool_call.name,
-                                    arguments=tool_call.parameters,
+                            function, has_decode_error = (
+                                OpenAIFunctionCallSchema.from_openai_function_parsed_schema(
+                                    OpenAIFunctionParsedSchema(
+                                        name=tool_call.name,
+                                        arguments=tool_call.parameters,
+                                    )
                                 )
                             )
                             # Drop the tool call if its arguments has decode error
@@ -971,8 +1028,10 @@ class SGLangRollout(BaseRollout):
                     )
 
                 interaction = self.interaction_map[interaction_name]
-                should_terminate_sequence, content, reward, metrics = await interaction.generate_response(
-                    _req.request_id, messages, **_req.interaction_kwargs
+                should_terminate_sequence, content, reward, metrics = (
+                    await interaction.generate_response(
+                        _req.request_id, messages, **_req.interaction_kwargs
+                    )
                 )
                 user_turn_rewards.append(reward)
                 if should_terminate_sequence:
@@ -992,7 +1051,9 @@ class SGLangRollout(BaseRollout):
 
         # Calculate the reward for each tool
         async def calc_reward_and_release_fn(name: str, tool: BaseTool):
-            reward = await tool.calc_reward(_req.request_id, **_req.tools_kwargs[name].get("calc_reward_kwargs", {}))
+            reward = await tool.calc_reward(
+                _req.request_id, **_req.tools_kwargs[name].get("calc_reward_kwargs", {})
+            )
             await tool.release(_req.request_id, **_req.tools_kwargs[name].get("release_kwargs", {}))
             return name, reward
 
@@ -1019,15 +1080,25 @@ class SGLangRollout(BaseRollout):
         return _req
 
     async def _handle_engine_call(
-        self, _req: AsyncRolloutRequest, sampling_params: dict, image_data: Optional[list[Any]] = None
+        self,
+        _req: AsyncRolloutRequest,
+        sampling_params: dict,
+        image_data: Optional[list[Any]] = None,
     ) -> dict:
         generation_prompt_ids = _req.get_generation_prompt_ids(self.processing_class)
-        return await self._handle_engine_generate(generation_prompt_ids, sampling_params, image_data)
+        return await self._handle_engine_generate(
+            generation_prompt_ids, sampling_params, image_data
+        )
 
     async def _handle_engine_generate(
-        self, generation_prompt_ids: list[int], sampling_params: dict, image_data: Optional[list[Any]] = None
+        self,
+        generation_prompt_ids: list[int],
+        sampling_params: dict,
+        image_data: Optional[list[Any]] = None,
     ) -> dict:
-        max_new_tokens = min(self.config.response_length, self.config.max_model_len - len(generation_prompt_ids) - 1)
+        max_new_tokens = min(
+            self.config.response_length, self.config.max_model_len - len(generation_prompt_ids) - 1
+        )
 
         kwargs = sampling_params.copy()
         kwargs["max_new_tokens"] = max_new_tokens
@@ -1055,7 +1126,9 @@ class SGLangRollout(BaseRollout):
         if _req.interaction_kwargs and self.interaction_map:
             interaction_kwargs = _req.interaction_kwargs
             # Get interaction by name from interaction_kwargs
-            interaction_name = interaction_kwargs.get("name", "gsm8k")  # Default to gsm8k for backward compatibility
+            interaction_name = interaction_kwargs.get(
+                "name", "gsm8k"
+            )  # Default to gsm8k for backward compatibility
             if interaction_name not in self.interaction_map:
                 raise ValueError(
                     f"Interaction '{interaction_name}' not found in interaction_map. Available interactions: "
@@ -1090,7 +1163,10 @@ class SGLangRollout(BaseRollout):
                 loop = asyncio.get_event_loop()
                 output_req_list = loop.run_until_complete(
                     asyncio.gather(
-                        *[self._async_rollout_a_request(req, do_sample, is_validate, **kwargs) for req in req_list],
+                        *[
+                            self._async_rollout_a_request(req, do_sample, is_validate, **kwargs)
+                            for req in req_list
+                        ],
                     )
                 )
             else:
@@ -1105,7 +1181,9 @@ class SGLangRollout(BaseRollout):
 
                 async def rollout_a_request_with_cancellation_handler(req):
                     try:
-                        result = await self._async_rollout_a_request(req, do_sample, is_validate, **kwargs)
+                        result = await self._async_rollout_a_request(
+                            req, do_sample, is_validate, **kwargs
+                        )
                         return result
                     except asyncio.CancelledError:
                         # request is cancelled, return padding
@@ -1117,7 +1195,8 @@ class SGLangRollout(BaseRollout):
                     nonlocal all_tasks
                     nonlocal completed_count
                     all_tasks = [
-                        asyncio.create_task(rollout_a_request_with_cancellation_handler(req)) for req in req_list
+                        asyncio.create_task(rollout_a_request_with_cancellation_handler(req))
+                        for req in req_list
                     ]
 
                     # Wait for target_completion tasks to complete
@@ -1142,7 +1221,9 @@ class SGLangRollout(BaseRollout):
                 loop = asyncio.get_event_loop()
                 output_req_list = loop.run_until_complete(run_with_cancellation())
 
-            sorted_output_req_list = sorted(output_req_list, key=lambda x: (x.batch_data_id, x.rollout_offset))
+            sorted_output_req_list = sorted(
+                output_req_list, key=lambda x: (x.batch_data_id, x.rollout_offset)
+            )
         else:
             sorted_output_req_list = None
 
@@ -1168,7 +1249,9 @@ class SGLangRollout(BaseRollout):
             rollout_output_token_ids = []
 
         for req in sorted_output_req_list:
-            assert req.state == AsyncRolloutRequestStateEnum.COMPLETED, f"Request {req.request_id} is not completed"
+            assert (
+                req.state == AsyncRolloutRequestStateEnum.COMPLETED
+            ), f"Request {req.request_id} is not completed"
             assert (
                 req.input_ids.shape[-1]
                 == req.attention_mask.shape[-1]
@@ -1218,10 +1301,14 @@ class SGLangRollout(BaseRollout):
             padding_side="left",
         )
         if prompt_ids.shape[-1] < self.config.prompt_length:
-            prompt_ids = pad_sequence_to_length(prompt_ids, self.config.prompt_length, self.pad_token_id, left_pad=True)
+            prompt_ids = pad_sequence_to_length(
+                prompt_ids, self.config.prompt_length, self.pad_token_id, left_pad=True
+            )
         response_ids = pad_sequence(response_ids, batch_first=True, padding_value=self.pad_token_id)
         if response_ids.shape[-1] < self.config.response_length:
-            response_ids = pad_sequence_to_length(response_ids, self.config.response_length, self.pad_token_id)
+            response_ids = pad_sequence_to_length(
+                response_ids, self.config.response_length, self.pad_token_id
+            )
         prompt_attention_mask = pad_sequence(
             prompt_attention_mask,
             batch_first=True,
@@ -1232,9 +1319,13 @@ class SGLangRollout(BaseRollout):
             prompt_attention_mask = pad_sequence_to_length(
                 prompt_attention_mask, self.config.prompt_length, 0, left_pad=True
             )
-        response_attention_mask = pad_sequence(response_attention_mask, batch_first=True, padding_value=0)
+        response_attention_mask = pad_sequence(
+            response_attention_mask, batch_first=True, padding_value=0
+        )
         if response_attention_mask.shape[-1] < self.config.response_length:
-            response_attention_mask = pad_sequence_to_length(response_attention_mask, self.config.response_length, 0)
+            response_attention_mask = pad_sequence_to_length(
+                response_attention_mask, self.config.response_length, 0
+            )
 
         # padding prompt_position_ids
         if prompt_position_ids[0].dim() == 2:
@@ -1242,7 +1333,10 @@ class SGLangRollout(BaseRollout):
             # e.g. from qwen2vl, prompt_position_ids.shape = (3, seq_len)
             transposed_prompt_position_ids = [p.transpose(0, 1) for p in prompt_position_ids]
             prompt_position_ids = pad_sequence(
-                transposed_prompt_position_ids, batch_first=True, padding_value=0, padding_side="left"
+                transposed_prompt_position_ids,
+                batch_first=True,
+                padding_value=0,
+                padding_side="left",
             )
             prompt_position_ids = prompt_position_ids.transpose(1, 2)
         else:
@@ -1260,20 +1354,33 @@ class SGLangRollout(BaseRollout):
             # e.g. from qwen2vl, response_position_ids.shape = (3, seq_len)
             transposed_response_position_ids = [p.transpose(0, 1) for p in response_position_ids]
             response_position_ids = pad_sequence(
-                transposed_response_position_ids, batch_first=True, padding_value=0, padding_side="left"
+                transposed_response_position_ids,
+                batch_first=True,
+                padding_value=0,
+                padding_side="left",
             )
             response_position_ids = response_position_ids.transpose(1, 2)
         else:
-            response_position_ids = pad_sequence(response_position_ids, batch_first=True, padding_value=0)
+            response_position_ids = pad_sequence(
+                response_position_ids, batch_first=True, padding_value=0
+            )
         if response_position_ids.shape[-1] < self.config.response_length:
-            response_position_ids = pad_sequence_to_length(response_position_ids, self.config.response_length, 0)
+            response_position_ids = pad_sequence_to_length(
+                response_position_ids, self.config.response_length, 0
+            )
 
-        prompt_loss_mask = pad_sequence(prompt_loss_mask, batch_first=True, padding_value=0, padding_side="left")
+        prompt_loss_mask = pad_sequence(
+            prompt_loss_mask, batch_first=True, padding_value=0, padding_side="left"
+        )
         if prompt_loss_mask.shape[1] < self.config.prompt_length:
-            prompt_loss_mask = pad_sequence_to_length(prompt_loss_mask, self.config.prompt_length, 0, left_pad=True)
+            prompt_loss_mask = pad_sequence_to_length(
+                prompt_loss_mask, self.config.prompt_length, 0, left_pad=True
+            )
         response_loss_mask = pad_sequence(response_loss_mask, batch_first=True, padding_value=0)
         if response_loss_mask.shape[1] < self.config.response_length:
-            response_loss_mask = pad_sequence_to_length(response_loss_mask, self.config.response_length, 0)
+            response_loss_mask = pad_sequence_to_length(
+                response_loss_mask, self.config.response_length, 0
+            )
         if self.config.calculate_log_probs:
             output_logprobs = pad_sequence(output_logprobs, padding_value=0.0, batch_first=True)
             output_logprobs = pad_sequence_to_length(
@@ -1283,7 +1390,9 @@ class SGLangRollout(BaseRollout):
                 rollout_output_token_ids, padding_value=self.pad_token_id, batch_first=True
             )
             rollout_output_token_ids = pad_sequence_to_length(
-                rollout_output_token_ids, pad_token_id=self.pad_token_id, max_seq_len=response_ids.shape[-1]
+                rollout_output_token_ids,
+                pad_token_id=self.pad_token_id,
+                max_seq_len=response_ids.shape[-1],
             ).to(tgt_device)
 
         input_ids = torch.cat((prompt_ids, response_ids), dim=-1)
@@ -1318,7 +1427,8 @@ class SGLangRollout(BaseRollout):
         }
 
         is_multimodal = isinstance(self.processing_class, ProcessorMixin) and (
-            hasattr(self.processing_class, "image_processor") or hasattr(self.model_hf_config, "vision_config")
+            hasattr(self.processing_class, "image_processor")
+            or hasattr(self.model_hf_config, "vision_config")
         )
 
         if is_multimodal:
@@ -1348,12 +1458,18 @@ class SGLangRollout(BaseRollout):
         padding_response_attention_mask = torch.zeros(
             (1, padding_response_length),
             dtype=torch.long,
-            device=original_req.attention_mask.device if original_req.attention_mask is not None else "cpu",
+            device=(
+                original_req.attention_mask.device
+                if original_req.attention_mask is not None
+                else "cpu"
+            ),
         )
 
         # create padding position_ids
         if original_req.position_ids is not None:
-            prompt_length = original_req.prompt_ids.shape[-1] if original_req.prompt_ids is not None else 0
+            prompt_length = (
+                original_req.prompt_ids.shape[-1] if original_req.prompt_ids is not None else 0
+            )
             padding_response_position_ids = torch.arange(
                 prompt_length, prompt_length + padding_response_length, dtype=torch.long
             ).unsqueeze(0)
@@ -1411,10 +1527,12 @@ class SGLangRollout(BaseRollout):
         )
         return padding_req
 
-    def _preprocess_prompt_to_async_rollout_requests(self, prompts: DataProto, n: int = 1) -> list[AsyncRolloutRequest]:
-        assert "raw_prompt" in prompts.non_tensor_batch, (
-            "need data.return_raw_chat=True, due to no official way do parse_messages"
-        )
+    def _preprocess_prompt_to_async_rollout_requests(
+        self, prompts: DataProto, n: int = 1
+    ) -> list[AsyncRolloutRequest]:
+        assert (
+            "raw_prompt" in prompts.non_tensor_batch
+        ), "need data.return_raw_chat=True, due to no official way do parse_messages"
         logger.info(
             "n is deprecated for SGLang rollout since ray ppo trainer will repeat the prompts for rollout.n times"
         )
@@ -1428,11 +1546,15 @@ class SGLangRollout(BaseRollout):
         ):
             if self._tool_schemas:
                 _tools_kwargs = prompts.non_tensor_batch["tools_kwargs"][data_idx]
-                _tool_schemas = [self._tool_map[k].get_openai_tool_schema() for k in _tools_kwargs.keys()]
+                _tool_schemas = [
+                    self._tool_map[k].get_openai_tool_schema() for k in _tools_kwargs.keys()
+                ]
                 _input_ids = None
                 _attention_mask = None
             else:
-                _input_ids = _pre_process_inputs(self.pad_token_id, prompts.batch["input_ids"][data_idx])
+                _input_ids = _pre_process_inputs(
+                    self.pad_token_id, prompts.batch["input_ids"][data_idx]
+                )
                 _attention_mask = _pre_process_inputs(0, prompts.batch["attention_mask"][data_idx])
                 _tools_kwargs = {}
                 _tool_schemas = None
@@ -1464,7 +1586,10 @@ class SGLangRollout(BaseRollout):
                 reward_scores={},
                 max_prompt_len=self.config.prompt_length,
                 max_response_len=self.config.response_length,
-                max_model_len=min(self.config.max_model_len, self.config.prompt_length + self.config.response_length),
+                max_model_len=min(
+                    self.config.max_model_len,
+                    self.config.prompt_length + self.config.response_length,
+                ),
                 use_inference_chat_template=self.config.multi_turn.use_inference_chat_template,
                 tokenization_sanity_check_mode=self.config.multi_turn.tokenization_sanity_check_mode,
                 processing_class=self.processing_class,
@@ -1516,7 +1641,9 @@ class SGLangRollout(BaseRollout):
             reward_scores={},
             max_prompt_len=self.config.prompt_length,
             max_response_len=self.config.response_length,
-            max_model_len=min(self.config.max_model_len, self.config.prompt_length + self.config.response_length),
+            max_model_len=min(
+                self.config.max_model_len, self.config.prompt_length + self.config.response_length
+            ),
             use_inference_chat_template=self.config.multi_turn.use_inference_chat_template,
             tokenization_sanity_check_mode=self.config.multi_turn.tokenization_sanity_check_mode,
             processing_class=self.processing_class,
@@ -1525,7 +1652,9 @@ class SGLangRollout(BaseRollout):
         # json_request already contains sampling_params
         # Filter only valid SamplingParams arguments
         valid_sampling_params = {}
-        temp_sampling_params = SamplingParams()  # Create temporary instance to check valid attributes
+        temp_sampling_params = (
+            SamplingParams()
+        )  # Create temporary instance to check valid attributes
         for k, v in json_request.items():
             if k not in ["messages", "model", "tools"] and hasattr(temp_sampling_params, k):
                 valid_sampling_params[k] = v
@@ -1572,7 +1701,9 @@ class SGLangRollout(BaseRollout):
         """Generate sequence with token-in-token-out."""
         request_sampling_params = self.sampling_params.copy()
         request_sampling_params.update(sampling_params)
-        output = await self._handle_engine_generate(prompt_ids, request_sampling_params, image_data=image_data)
+        output = await self._handle_engine_generate(
+            prompt_ids, request_sampling_params, image_data=image_data
+        )
         return output["output_ids"]
 
     async def wake_up(self):

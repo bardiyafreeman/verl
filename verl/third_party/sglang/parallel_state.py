@@ -162,7 +162,9 @@ def initialize_model_parallel_for_sglang(
         # num_tensor_model_parallel_groups_per_train_tp = train_tp // tensor_model_parallel_size
         assert _TP is None, "tensor model parallel group is already initialized"
         group_ranks = []
-        for i in range(num_tensor_model_parallel_groups // num_tensor_model_parallel_groups_per_train_tp):
+        for i in range(
+            num_tensor_model_parallel_groups // num_tensor_model_parallel_groups_per_train_tp
+        ):
             start = train_tp * i
             end = train_tp * (i + 1)
             for j in range(num_tensor_model_parallel_groups_per_train_tp):
@@ -197,7 +199,9 @@ def initialize_model_parallel_for_sglang(
         ranks = list(range(i, world_size, num_pipeline_model_parallel_groups))
         group_ranks.append(ranks)
     # pipeline parallel does not need custom allreduce
-    _PP = init_model_parallel_group(group_ranks, get_world_group().local_rank, backend, use_custom_allreduce=False)
+    _PP = init_model_parallel_group(
+        group_ranks, get_world_group().local_rank, backend, use_custom_allreduce=False
+    )
     ps._PP = _PP  # for verl
 
 
@@ -280,7 +284,9 @@ def initialize_model_parallel(
     if ps._TP is not None:
         _PP = ps._TP
     else:
-        _PP = init_model_parallel_group(group_ranks, get_world_group().local_rank, backend, use_custom_allreduce=False)
+        _PP = init_model_parallel_group(
+            group_ranks, get_world_group().local_rank, backend, use_custom_allreduce=False
+        )
         ps._PP = _PP
 
 

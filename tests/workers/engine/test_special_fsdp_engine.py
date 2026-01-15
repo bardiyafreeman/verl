@@ -107,7 +107,8 @@ class TestFSDPEngine(unittest.TestCase):
         )
 
         data = DataProto(
-            batch=batch, meta_info={"micro_batch_size": 2, "max_token_len": seq_len, "use_dynamic_bsz": False}
+            batch=batch,
+            meta_info={"micro_batch_size": 2, "max_token_len": seq_len, "use_dynamic_bsz": False},
         )
 
         return data
@@ -155,7 +156,9 @@ class TestFSDPEngine(unittest.TestCase):
 
         def loss_fn(micro_batch, preds):
             logits = preds.view(-1, preds.size(-1))
-            labels = torch.zeros(preds.shape[0], preds.shape[1], dtype=torch.long, device=logits.device).view(-1)
+            labels = torch.zeros(
+                preds.shape[0], preds.shape[1], dtype=torch.long, device=logits.device
+            ).view(-1)
             loss = F.cross_entropy(logits, labels)
             metrics = {"dummy_loss": loss.detach().clone()}
 
@@ -188,7 +191,10 @@ class TestFSDPEngine(unittest.TestCase):
         sharded_data = engine.shard_data(data)
         unsharded_data = engine.unshard_data(sharded_data)
 
-        self.assertTrue(sharded_data.batch.batch_size[0], batch_size * self.config.ulysses_sequence_parallel_size)
+        self.assertTrue(
+            sharded_data.batch.batch_size[0],
+            batch_size * self.config.ulysses_sequence_parallel_size,
+        )
         self.assertTrue(unsharded_data.batch.batch_size[0], batch_size)
 
     def test_to_device(self):
@@ -215,9 +221,15 @@ class TestFSDPEngine(unittest.TestCase):
         engine.save_checkpoint(self.temp_dir, global_step=1)
         engine.load_checkpoint(self.temp_dir)
         rank = torch.distributed.get_rank()
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, f"model_world_size_2_rank_{rank}.pt")))
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, f"optim_world_size_2_rank_{rank}.pt")))
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, f"extra_state_world_size_2_rank_{rank}.pt")))
+        self.assertTrue(
+            os.path.exists(os.path.join(self.temp_dir, f"model_world_size_2_rank_{rank}.pt"))
+        )
+        self.assertTrue(
+            os.path.exists(os.path.join(self.temp_dir, f"optim_world_size_2_rank_{rank}.pt"))
+        )
+        self.assertTrue(
+            os.path.exists(os.path.join(self.temp_dir, f"extra_state_world_size_2_rank_{rank}.pt"))
+        )
 
 
 if __name__ == "__main__":

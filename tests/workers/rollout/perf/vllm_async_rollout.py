@@ -38,7 +38,11 @@ from omegaconf import DictConfig
 from torch.utils.data import SequentialSampler
 from torchdata.stateful_dataloader import StatefulDataLoader
 
-from tests.experimental.agent_loop.agent_utils import AgentLoopManager, RayWorkerGroup, init_agent_loop_manager
+from tests.experimental.agent_loop.agent_utils import (
+    AgentLoopManager,
+    RayWorkerGroup,
+    init_agent_loop_manager,
+)
 from verl.protocol import DataProto
 from verl.utils import hf_tokenizer
 from verl.utils.dataset import RLHFDataset
@@ -135,4 +139,6 @@ if __name__ == "__main__":
     # test_cases = [("sync", "sync"), ("async", "zeromq"), ("async", "ray")]
     test_cases = [("async", "zeromq"), ("async", "ray")]
     for mode, backend in test_cases:
-        perf_rollout(mode=mode, backend=backend, n_gpus_per_node=n_gpus_per_node, num_steps=num_steps)
+        perf_rollout(
+            mode=mode, backend=backend, n_gpus_per_node=n_gpus_per_node, num_steps=num_steps
+        )

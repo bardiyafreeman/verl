@@ -66,9 +66,9 @@ class Qwen2_5VLSelfAttention(SelfAttention):
         inference_context = deprecate_inference_params(inference_context, inference_params)
 
         if inference_context and inference_context.is_dynamic_batching():
-            assert flash_decode_and_prefill_kernel is not None, (
-                "Internal use only: install package `nvidia_chunked_flash_attn`."
-            )
+            assert (
+                flash_decode_and_prefill_kernel is not None
+            ), "Internal use only: install package `nvidia_chunked_flash_attn`."
 
         # hidden_states: [sq, b, h]
         if self.config.flash_decode and not self.training and inference_context is not None:
@@ -102,7 +102,9 @@ class Qwen2_5VLSelfAttention(SelfAttention):
         ):
             assert self.layer_number in inference_context.key_value_memory_dict
             assert inference_context.sequence_len_offset is not None
-            inference_key_memory, inference_value_memory = inference_context.key_value_memory_dict[self.layer_number]
+            inference_key_memory, inference_value_memory = inference_context.key_value_memory_dict[
+                self.layer_number
+            ]
             output = self.flash_decode(
                 sequence_len_offset=sequence_len_offset,
                 query_layer=query,
@@ -155,11 +157,17 @@ class Qwen2_5VLSelfAttention(SelfAttention):
             if q_pos_emb is not None:
                 # TODO VIJAY: simplify
                 if inference_context is None or inference_context.is_static_batching():
-                    query = apply_rotary_pos_emb_absolute(query, q_pos_emb, config=self.config, cu_seqlens=cu_seqlens_q)
+                    query = apply_rotary_pos_emb_absolute(
+                        query, q_pos_emb, config=self.config, cu_seqlens=cu_seqlens_q
+                    )
                 else:
-                    query = inference_context.apply_rotary_emb_query(query, q_pos_emb, self.config, cu_seqlens_q)
+                    query = inference_context.apply_rotary_emb_query(
+                        query, q_pos_emb, self.config, cu_seqlens_q
+                    )
             if k_pos_emb is not None:
-                key = apply_rotary_pos_emb_absolute(key, k_pos_emb, config=self.config, cu_seqlens=cu_seqlens_kv)
+                key = apply_rotary_pos_emb_absolute(
+                    key, k_pos_emb, config=self.config, cu_seqlens=cu_seqlens_kv
+                )
 
             # TODO, can apply positional embedding to value_layer so it has
             # absolute positional embedding.

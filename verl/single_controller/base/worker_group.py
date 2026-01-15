@@ -31,7 +31,9 @@ class ResourcePool:
     across all nodes in the pool.
     """
 
-    def __init__(self, process_on_nodes=None, max_colocate_count: int = 10, n_gpus_per_node=8) -> None:
+    def __init__(
+        self, process_on_nodes=None, max_colocate_count: int = 10, n_gpus_per_node=8
+    ) -> None:
         """Initialize the ResourcePool with node processes and GPU configuration.
 
         Args:
@@ -43,7 +45,9 @@ class ResourcePool:
             process_on_nodes = []
         self._store = process_on_nodes
         self.max_colocate_count = max_colocate_count
-        self.n_gpus_per_node = n_gpus_per_node  # this is left for future huawei GPU that contains 16 GPUs per node
+        self.n_gpus_per_node = (
+            n_gpus_per_node  # this is left for future huawei GPU that contains 16 GPUs per node
+        )
 
     def add_node(self, process_count):
         self._store.append(process_count)
@@ -69,7 +73,9 @@ class ResourcePool:
 
     def local_rank_list(self) -> list[int]:
         """Returns a flat list of local ranks for all processes across all nodes."""
-        nested_local_rank_list = [[i for i in range(local_world_size)] for local_world_size in self._store]
+        nested_local_rank_list = [
+            [i for i in range(local_world_size)] for local_world_size in self._store
+        ]
         return [item for row in nested_local_rank_list for item in row]
 
 
@@ -152,7 +158,9 @@ class WorkerGroup:
 
     def _is_worker_alive(self, worker):
         """Check if a worker is alive. Must be implemented by derived classes."""
-        raise NotImplementedError("WorkerGroup._is_worker_alive called, should be implemented in derived class.")
+        raise NotImplementedError(
+            "WorkerGroup._is_worker_alive called, should be implemented in derived class."
+        )
 
     def _block_until_all_workers_alive(self) -> None:
         """Blocks until all workers in the group are alive."""
@@ -204,8 +212,12 @@ class WorkerGroup:
             if hasattr(method, MAGIC_ATTR):
                 # this method is decorated by register
                 attribute = getattr(method, MAGIC_ATTR)
-                assert isinstance(attribute, dict), f"attribute must be a dictionary. Got {type(attribute)}"
-                assert "dispatch_mode" in attribute, "attribute must contain dispatch_mode in its key"
+                assert isinstance(
+                    attribute, dict
+                ), f"attribute must be a dictionary. Got {type(attribute)}"
+                assert (
+                    "dispatch_mode" in attribute
+                ), "attribute must contain dispatch_mode in its key"
 
                 dispatch_mode = attribute["dispatch_mode"]
                 execute_mode = attribute["execute_mode"]

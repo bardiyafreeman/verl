@@ -185,7 +185,9 @@ class TestAlgoCompute(unittest.TestCase):
 
         # Test GRPO advantage computation
         batch_size, seq_len = 4, 3
-        token_level_rewards = torch.tensor([[1.0, 0.5, 0.0], [2.0, 1.0, 0.0], [0.5, 0.2, 0.0], [1.5, 0.8, 0.0]])
+        token_level_rewards = torch.tensor(
+            [[1.0, 0.5, 0.0], [2.0, 1.0, 0.0], [0.5, 0.2, 0.0], [1.5, 0.8, 0.0]]
+        )
         response_mask = torch.ones(batch_size, seq_len)
         index = np.array([0, 0, 1, 1])  # Two groups
 

@@ -75,7 +75,9 @@ class SearchExecutionWorker:
     """Worker for executing search operations with optional rate limiting."""
 
     def __init__(self, enable_global_rate_limit=True, rate_limit=10):
-        self.rate_limit_worker = self._init_rate_limit(rate_limit) if enable_global_rate_limit else None
+        self.rate_limit_worker = (
+            self._init_rate_limit(rate_limit) if enable_global_rate_limit else None
+        )
 
     def _init_rate_limit(self, rate_limit):
         """Initialize singleton rate limiter."""
@@ -101,7 +103,10 @@ class SearchExecutionWorker:
 
 
 def init_search_execution_pool(
-    num_workers: int, enable_global_rate_limit=True, rate_limit=10, mode: PoolMode = PoolMode.ThreadMode
+    num_workers: int,
+    enable_global_rate_limit=True,
+    rate_limit=10,
+    mode: PoolMode = PoolMode.ThreadMode,
 ):
     """Initialize search execution pool."""
     if mode == PoolMode.ThreadMode:
@@ -203,7 +208,14 @@ class SearchTool(BaseTool):
         }
         return instance_id, ToolResponse()
 
-    def execute_search(self, instance_id: str, query_list: list, retrieval_service_url: str, topk: int, timeout: int):
+    def execute_search(
+        self,
+        instance_id: str,
+        query_list: list,
+        retrieval_service_url: str,
+        topk: int,
+        timeout: int,
+    ):
         """Execute search operation using retrieval service.
 
         Args:
@@ -227,7 +239,9 @@ class SearchTool(BaseTool):
         return result_text, metadata
 
     @rollout_trace_op
-    async def execute(self, instance_id: str, parameters: dict[str, Any], **kwargs) -> tuple[ToolResponse, float, dict]:
+    async def execute(
+        self, instance_id: str, parameters: dict[str, Any], **kwargs
+    ) -> tuple[ToolResponse, float, dict]:
         """Execute the search tool.
 
         Args:
@@ -250,7 +264,12 @@ class SearchTool(BaseTool):
         # Execute search using Ray execution pool
         try:
             result_text, metadata = await self.execution_pool.execute.remote(
-                self.execute_search, instance_id, query_list_from_params, self.retrieval_service_url, self.topk, timeout
+                self.execute_search,
+                instance_id,
+                query_list_from_params,
+                self.retrieval_service_url,
+                self.topk,
+                timeout,
             )
 
             # Store results in instance dictionary

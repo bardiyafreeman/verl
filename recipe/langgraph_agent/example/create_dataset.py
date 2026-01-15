@@ -22,7 +22,9 @@ import random
 import pandas as pd
 
 
-def generate_math_expression(min_terms=2, max_terms=5, min_number=1, max_number=10, allow_decimals=False, max_depth=2):
+def generate_math_expression(
+    min_terms=2, max_terms=5, min_number=1, max_number=10, allow_decimals=False, max_depth=2
+):
     """
     Generate a random mathematical expression with operators +, -, *, /, and parentheses.
 
@@ -152,7 +154,11 @@ def calculate(expression: str) -> float:
                     raise ValueError("Mismatched parentheses")
                 stack.pop()  # Discard '('
             else:  # Operator
-                while stack and stack[-1] != "(" and precedence.get(stack[-1], 0) >= precedence.get(token, 0):
+                while (
+                    stack
+                    and stack[-1] != "("
+                    and precedence.get(stack[-1], 0) >= precedence.get(token, 0)
+                ):
                     output.append(stack.pop())
                 stack.append(token)
 
@@ -224,7 +230,12 @@ def generate_data(total_num_dataset, split):
         while True:
             try:
                 expression: str = generate_math_expression(
-                    min_terms=2, max_terms=3, min_number=1, max_number=10, allow_decimals=False, max_depth=1
+                    min_terms=2,
+                    max_terms=3,
+                    min_number=1,
+                    max_number=10,
+                    allow_decimals=False,
+                    max_depth=1,
                 )
 
                 num_plus = expression.count("+")
@@ -258,7 +269,12 @@ def generate_data(total_num_dataset, split):
         rl_dataset["ability"].append("math")
         rl_dataset["reward_model"].append({"style": "lighteval/MATH", "ground_truth": answer})
         rl_dataset["extra_info"].append(
-            {"index": idx, "expression": expression, "split": split, "expected_tool_calls": num_tool_calls}
+            {
+                "index": idx,
+                "expression": expression,
+                "split": split,
+                "expected_tool_calls": num_tool_calls,
+            }
         )
         rl_dataset["agent_name"].append("math_expression")
 
@@ -270,7 +286,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Math Expression Dataset Generator")
     parser.add_argument("--train_size", type=int, default=5000, help="Number of training samples")
     parser.add_argument("--test_size", type=int, default=500, help="Number of testing samples")
-    parser.add_argument("--output_dir", default="data/math_expression_tool", help="Directory to save the dataset")
+    parser.add_argument(
+        "--output_dir", default="data/math_expression_tool", help="Directory to save the dataset"
+    )
     args = parser.parse_args()
 
     # print(calculate("3@2"))          # Output: 5 (3*3 - 2*2)

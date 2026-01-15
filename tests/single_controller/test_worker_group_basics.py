@@ -60,7 +60,9 @@ class TestActor(Worker):
     def foo_all_to_all(self, x, y):
         return self._x + y + x
 
-    @register(dispatch_mode={"dispatch_fn": two_to_all_dispatch_fn, "collect_fn": collect_all_to_all})
+    @register(
+        dispatch_mode={"dispatch_fn": two_to_all_dispatch_fn, "collect_fn": collect_all_to_all}
+    )
     def foo_custom(self, x, y):
         return self._x + y + x
 
@@ -97,7 +99,9 @@ def test_basics():
     class_with_args = RayClassWithInitArgs(cls=TestActor, x=2)
 
     worker_group = RayWorkerGroup(
-        resource_pool=resource_pool, ray_cls_with_init=class_with_args, name_prefix="worker_group_basic"
+        resource_pool=resource_pool,
+        ray_cls_with_init=class_with_args,
+        name_prefix="worker_group_basic",
     )
 
     print(worker_group.worker_names)

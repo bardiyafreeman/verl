@@ -26,7 +26,13 @@ logger = logging.getLogger(__name__)
 
 
 def compute_score(
-    sandbox_fusion_url, concurrent_semaphore, memory_limit_mb, completion, test_cases, continuous=False, timeout=10
+    sandbox_fusion_url,
+    concurrent_semaphore,
+    memory_limit_mb,
+    completion,
+    test_cases,
+    continuous=False,
+    timeout=10,
 ):
     """
     Computes the code score using the remote sandbox API.
@@ -68,7 +74,11 @@ def compute_score(
                 logger.error(f"Failed to parse test_cases JSON: {e}")
                 return 0.0, [{"error": "Invalid test_cases JSON format"}]
 
-        if test_cases is not None and "assert_case" in test_cases and isinstance(test_cases.get("assert_case"), list):
+        if (
+            test_cases is not None
+            and "assert_case" in test_cases
+            and isinstance(test_cases.get("assert_case"), list)
+        ):
             assert_cases = test_cases.get("assert_case")
             test_cases.setdefault("inputs", ["" for _ in assert_cases])
             test_cases.setdefault("outputs", [None for _ in assert_cases])
@@ -115,7 +125,11 @@ def compute_score(
         traceback.print_exc()
         score = 0.0
         # Try to return partial metadata if available, otherwise return error info
-        final_metadata = metadata_list if "metadata_list" in locals() else [{"error": f"Unhandled exception: {e}"}]
+        final_metadata = (
+            metadata_list
+            if "metadata_list" in locals()
+            else [{"error": f"Unhandled exception: {e}"}]
+        )
 
     # Ensure float and list are returned
     return float(score), final_metadata if isinstance(final_metadata, list) else [final_metadata]
